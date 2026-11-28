@@ -57,16 +57,23 @@ object MotherFilmRegistry {
     )
 
     /**
-     * 计算编辑指纹：源指纹 + frame(0/1/2) + dateOn + 引擎版本。
+     * 计算编辑指纹：源指纹 + frame(0/1/2) + dateOn + 漏光(开关+seed) + 引擎版本。
      * 纯函数、无 android 依赖，可在 JVM 单测断言。
+     *
+     * 🔴漏光 seed 必须入指纹（vc115）：用户每次点保存都会换 seed，
+     * 若指纹不含它，`EditExportService` 的幂等检查会跳过重导，
+     * 用户看到的还是上一次的漏光 —— "每次不同"就失效了。
      */
     fun editFingerprint(
         sourceFingerprint: String,
         frame: Int,
         dateOn: Boolean,
         engineVersion: Int,
+        leakOn: Boolean = false,
+        leakSeed: Long = 0L,
     ): String {
-        val raw = "$sourceFingerprint|f$frame|d${if (dateOn) 1 else 0}|e$engineVersion"
+        val leakPart = if (leakOn) "l${if (leakSeed == 0L) 0 else leakSeed}" else "l0"
+        val raw = "$sourceFingerprint|f$frame|d${if (dateOn) 1 else 0}|$leakPart|e$engineVersion"
         return raw.sha256Hex()
     }
 

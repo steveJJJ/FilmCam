@@ -644,19 +644,24 @@ object FilmStockMapper {
         filmStockId: String,
         frameNumber: Int = 1,
         format: String = OVERSCAN_FORMAT_FULL,
+        /** 漏光（vc115）：null=不漏光（冲洗/预渲染沿用）；非 null=编辑期按 seed 合成。 */
+        leak: Pair<Float, Int>? = null,
     ): List<Pair<String, String>> =
-        listOf(
+        listOfNotNull(
             "overscan_active" to "true",
             "overscan_mode" to "\"strip\"",
             "overscan_format" to "\"" + esc(format) + "\"",
             "overscan_gate" to "\"auto\"",
             "overscan_holes" to "\"white\"",
             "overscan_fog" to "1",
-            "overscan_leaks" to "0",
+            "overscan_leaks" to (leak?.first ?: 0f).let { jsonNum(it) },
             "overscan_pair" to "false",
             // 暗边印刷字：真卷片基边缘都印着胶卷型号和帧号，留空就没有"底片感"
             "overscan_edge_text" to "\"" + esc(stockDisplayName(filmStockId).uppercase()) + "\"",
             "overscan_frame_number" to frameNumber.coerceAtLeast(0).toString(),
+            // 引擎漏光的位置/色偏由 seed 决定（spk_overscan_light 内部 value_noise），
+            // 只有开了漏光才下发这个键——避免冲洗期多一个键触发真跑校验差异。
+            leak?.second?.let { "overscan_frame_seed" to it.toString() },
         )
 
     /** 逐帧把帧号填进参数（片框开启时用；解析失败就原样返回，不因它失败整卷）。 */
@@ -807,6 +812,8 @@ object FilmStockMapper {
           // 真机标定（S25U / GOLD 200 / 2048px 对照，1px≈17.6μm）：
           //   4μm 无感（次像素）、8μm=0.93、12μm=0.86（细节在、锋利感钝掉，f/5.6-8 的观感）、
           //   20μm=0.73（明显柔）、35μm=0.56（奶油）。全分辨率 3939px 下 12μm ≈ 1.3px。
+          // 11-28 用户拍板：默认从 12μm 改为 4μm（保留细节，次像素级柔化）；
+          // 上面标定表保留，工程师面板仍可全局扫到 35μm。
           // 引擎区间实测 0~35 都收，50000 被拒（越界由引擎硬校验兜底）。
           // 默认值在工程师「冲洗参数」面板可调（全局键 filmcam_dev_lens_blur），
           // 最终定值以用户在真机上的对比结论为准。
@@ -874,8 +881,9 @@ object FilmStockMapper {
      * 标定数据见 [buildParamsJson] 里 `lens_blur_um` 那行的注释。
      * 工程师「冲洗参数」面板可全局覆盖（键 `filmcam_dev_lens_blur`）——
      * 用户觉得画质受损时可以自己扫值找最合适的点，定值以真机对比结论为准。
+     * 11-28 用户拍板：默认 12μm → 4μm（保留细节，次像素级柔化）。
      */
-    const val LENS_BLUR_UM = 12.0f
+    const val LENS_BLUR_UM = 4.0f
 
     /**
      * **T3 35mm 视角**：动态裁切比 = 35 / 本机主摄等效焦距。

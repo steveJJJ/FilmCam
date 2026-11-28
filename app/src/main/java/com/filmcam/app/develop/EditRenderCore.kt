@@ -129,6 +129,8 @@ object EditRenderCore {
         index: Int,
         frame: Int,
         dateImprint: DateImprint?,
+        /** 编辑期漏光：片边档必须下发引擎，否则预览看不到漏光、保存才突然出现。 */
+        leak: Pair<Float, Int>? = null,
     ): Bitmap? {
         val mother = MotherNegativeStore.mother(rollId, index) ?: return null
         val rollInfo = UndevelopedFilmStore.rollInfo(rollId)
@@ -156,7 +158,7 @@ object EditRenderCore {
                 rollInfo.filmStockId, mappedPrint, effective,
                 includeStyleMark = false,
                 extraEntries = FilmStockMapper.frameBorderEntries(
-                    rollInfo.filmStockId, index, format
+                    rollInfo.filmStockId, index, format, leak = leak
                 ),
                 filmFormatMm = if (medium) 56f else 36f,
             )

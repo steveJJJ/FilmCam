@@ -374,7 +374,7 @@ Memory available: %10$d MB / %11$d MB total
     <string name="eng_slow_mode">Mode</string>
     <string name="eng_lens_blur">Lens softness</string>
     <string name="eng_lens_hint">Sonnar softness on film (part of the body, not per roll)</string>
-    <string name="eng_lens_note">0 = off (digital-sharp) · 4 invisible · 8 slight · 12 default · 20 soft · 35 dreamy. Takes effect on the next development.</string>
+    <string name="eng_lens_note">0 = off (digital-sharp) · 4 default (detail kept) · 8 slight · 12 f/5.6-8 look · 20 soft · 35 dreamy. Takes effect on the next development.</string>
     <string name="eng_jpeg_norm">JPEG input correction</string>
     <string name="eng_jpeg_norm_hint">Undo the extra colour added by the phone ISP (JPG / import only)</string>
     <string name="eng_jpeg_norm_note">Default 70% (v73: raised after feedback that JPG still looked too saturated, interpolated from the 2026-11-08 three-step real-device calibration; the full-scale ceiling went from 35% to 45%) · 0 = off (pixel-identical to the previous version) · 100% looks pale and slightly bright. The Colour strength row in the camera settings panel shares this same value: Standard / Soft / Original, with Custom shown for any in-between value. One roll, one baseline: the first frame sets the strength and all 36 frames share it, so a roll never shifts in colour. Flat, night and near-monochrome scenes are damped or skipped. Device-agnostic: it measures how much the input was already graded by the ISP, so every phone gets its own strength. JPG and imported photos only; RAW is untouched and no film/printing parameter is changed. Takes effect on the next development.</string>
@@ -579,5 +579,11 @@ Memory available: %10$d MB / %11$d MB total
     <string name="perm_dlg_notif_body">It lets us tell you when developing finishes. Enable it in Settings.</string>
     <string name="perm_dlg_go_settings">Settings</string>
     <string name="perm_dlg_dismiss">Got it</string>
+
+    <!-- Darkroom edit: random light leak (vc115) -->
+    <string name="edit_leak_label">Leak</string>
+    <string name="edit_leak_on">ON</string>
+    <string name="edit_leak_off">OFF</string>
+    <string name="edit_hint_leak">Leak on: every save generates a fresh random effect (position, colour and strength), like not knowing how a film camera will leak light</string>
 
 </resources>

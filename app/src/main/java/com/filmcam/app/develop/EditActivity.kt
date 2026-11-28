@@ -51,10 +51,17 @@ class EditActivity : AppCompatActivity() {
     private lateinit var tvHint: TextView
     private lateinit var rgFrame: RadioGroup
     private lateinit var rgDate: RadioGroup
+    private lateinit var rgLeak: RadioGroup
     /** 日期 pill 当前是否刻印（替代原 Switch.isChecked）。 */
     private var dateOn: Boolean
         get() = ::rgDate.isInitialized && rgDate.checkedRadioButtonId == R.id.rbDateOn
         set(value) { if (::rgDate.isInitialized) rgDate.check(if (value) R.id.rbDateOn else R.id.rbDateOff) }
+    /** 漏光 pill（vc115）：开 = 每次保存换一个 seed，成片漏光形态随机。 */
+    private var leakOn: Boolean
+        get() = ::rgLeak.isInitialized && rgLeak.checkedRadioButtonId == R.id.rbLeakOn
+        set(value) { if (::rgLeak.isInitialized) rgLeak.check(if (value) R.id.rbLeakOn else R.id.rbLeakOff) }
+    /** 当前帧保存过的漏光 seed（预览用；点保存时会换新的）。 */
+    private var leakSeed: Long = 0L
     private lateinit var btnSave: TextView
 
     private val exportDoneReceiver = object : BroadcastReceiver() {
@@ -100,6 +107,7 @@ class EditActivity : AppCompatActivity() {
         tvHint = findViewById(R.id.tvEditHint)
         rgFrame = findViewById(R.id.rgEditFrame)
         rgDate = findViewById(R.id.rgEditDate)
+        rgLeak = findViewById(R.id.rgEditLeak)
         btnSave = findViewById(R.id.btnEditSave)
 
         bindControls()
@@ -151,7 +159,7 @@ class EditActivity : AppCompatActivity() {
             Haptics.vibrate(this, 10, 90) // 到头轻震
             return
         }
-        val edit = EditsCodec.FrameEdit(currentFrame(), dateOn)
+        val edit = EditsCodec.FrameEdit(currentFrame(), dateOn, leakOn, leakSeed)
         EditsStore.setFrame(rollId, currentIdx, edit)
         currentIdx = indices[next]
         Haptics.vibrate(this, 12)
@@ -181,6 +189,14 @@ class EditActivity : AppCompatActivity() {
             markDirtyAndPersist(frame)
             renderPreview()
         }
+        rgLeak.setOnCheckedChangeListener { _, _ ->
+            if (loadingState) return@setOnCheckedChangeListener
+            // 开启时先发一个预览 seed；真正保存会换新的（每次成片都不同）
+            if (leakOn && leakSeed == 0L) leakSeed = LeakRecipe.freshSeed()
+            markDirtyAndPersist(currentFrame())
+            refreshHintText()
+            renderPreview()
+        }
     }
 
     private fun loadEditState(index: Int) {
@@ -193,17 +209,15 @@ class EditActivity : AppCompatActivity() {
                 else -> R.id.rbFrameWhite
             })
             dateOn = edit?.dateOn ?: false
+            leakOn = edit?.leakOn ?: false
+            leakSeed = edit?.leakSeed ?: 0L
         } finally {
             loadingState = false
         }
         tvCount.text = "${indices.indexOf(index) + 1} / ${indices.size}"
         findViewById<View>(R.id.tvEditSwipe).visibility =
             if (indices.size > 1) View.VISIBLE else View.GONE
-        tvHint.text = getString(when (currentFrame()) {
-            EditsCodec.FRAME_FILM -> R.string.edit_hint_film
-            EditsCodec.FRAME_NONE -> R.string.edit_hint_none
-            else -> R.string.edit_hint_white
-        })
+        refreshHintText()
     }
 
     private fun currentFrame(): Int = when (rgFrame.checkedRadioButtonId) {
@@ -215,7 +229,7 @@ class EditActivity : AppCompatActivity() {
     private fun markDirtyAndPersist(frame: Int) {
         dirty = true
         Haptics.vibrate(this, 12)
-        val edit = EditsCodec.FrameEdit(frame, dateOn)
+        val edit = EditsCodec.FrameEdit(currentFrame(), dateOn, leakOn, leakSeed)
         // v2 定稿：编辑整卷全量生效（去掉"仅此张"），多帧同款，导出必全量 → 状态一致
         EditsStore.applyTo(rollId, indices, edit)
     }
@@ -265,7 +279,11 @@ class EditActivity : AppCompatActivity() {
             if (framed != null) {
                 // 日期不在这里画：已改由引擎印（`date_imprint_*`），
                 // 日期开启时 renderPreview() 早就转到 renderPreviewWithEngineDate() 了。
-                ivPreview.setImageBitmap(framed)
+                // 漏光示意：预渲染图无漏光，本地叠一层让用户感知"开了"（真效果保存时随机生成）
+                val shown = if (leakOn && leakSeed != 0L) {
+                    LeakRenderer.apply(framed, LeakRecipe.fromSeed(leakSeed))
+                } else framed
+                ivPreview.setImageBitmap(shown)
                 return
             }
         }
@@ -285,11 +303,18 @@ class EditActivity : AppCompatActivity() {
 
         // 日期不在这里画：已改由引擎印（`date_imprint_*`），见 renderPreviewWithEngineDate()。
 
-        // 按档位外扩
-        val out = when (frame) {
-            EditsCodec.FRAME_WHITE -> WhiteBorderRenderer.apply(src)
-            EditsCodec.FRAME_FILM -> drawFilmEdgePreview(src)  // 老卷无 framed.jpg 的回落
-            else -> src
+        // 漏光先叠在**母片画面**上（成像层），再按档位外扩白边——
+        // 与导出链路 EditExportService 同顺序，漏光不染相纸留白。
+        // 片边档用预渲染图（引擎原生漏光在保存时才生成，预览只给示意）。
+        var out: android.graphics.Bitmap = src
+        if (leakOn && leakSeed != 0L && frame != EditsCodec.FRAME_FILM) {
+            val layered = LeakRenderer.apply(src, LeakRecipe.fromSeed(leakSeed))
+            out = layered
+        }
+        out = when (frame) {
+            EditsCodec.FRAME_WHITE -> WhiteBorderRenderer.apply(out)
+            EditsCodec.FRAME_FILM -> drawFilmEdgePreview(out)  // 老卷无 framed.jpg 的回落
+            else -> out
         }
         if (out !== src) src.recycle()
         ivPreview.setImageBitmap(out)
@@ -321,7 +346,14 @@ class EditActivity : AppCompatActivity() {
         Thread {
             var bmp: android.graphics.Bitmap? = null
             try {
-                bmp = EditRenderCore.renderPreview(this, rollId, idx, frame, imprint)
+                val engineLeak = if (leakOn && leakSeed != 0L && frame == EditsCodec.FRAME_FILM) {
+                    LeakRecipe.fromSeed(leakSeed).let { it.engineLeaks to it.engineSeed }
+                } else null
+                bmp = EditRenderCore.renderPreview(this, rollId, idx, frame, imprint, engineLeak)
+                // 漏光先叠画面（成像层），白边最后外扩——与导出同顺序，漏光不染相纸留白
+                if (bmp != null && leakOn && leakSeed != 0L && frame != EditsCodec.FRAME_FILM) {
+                    bmp = LeakRenderer.apply(bmp, LeakRecipe.fromSeed(leakSeed))
+                }
                 if (bmp != null && frame == EditsCodec.FRAME_WHITE) {
                     val bordered = WhiteBorderRenderer.apply(bmp)
                     if (bordered !== bmp) bmp.recycle()
@@ -344,11 +376,14 @@ class EditActivity : AppCompatActivity() {
 
     /** 底部说明行按当前档位重置（渲染中会临时改成「正在冲洗」，结束后必须还原）。 */
     private fun refreshHintText() {
-        tvHint.text = getString(when (currentFrame()) {
-            EditsCodec.FRAME_FILM -> R.string.edit_hint_film
-            EditsCodec.FRAME_NONE -> R.string.edit_hint_none
-            else -> R.string.edit_hint_white
-        })
+        tvHint.text = when {
+            leakOn -> getString(R.string.edit_hint_leak)
+            else -> getString(when (currentFrame()) {
+                EditsCodec.FRAME_FILM -> R.string.edit_hint_film
+                EditsCodec.FRAME_NONE -> R.string.edit_hint_none
+                else -> R.string.edit_hint_white
+            })
+        }
     }
 
     /** 不带日期的快速预览（framed.jpg 优先，其次 preview.jpg + 本地白边），仅用于垫图。 */
@@ -413,7 +448,12 @@ class EditActivity : AppCompatActivity() {
         saving = true
         btnSave.isEnabled = false
         btnSave.text = getString(R.string.edit_saving, 0, indices.size)
-        val edit = EditsCodec.FrameEdit(currentFrame(), dateOn)
+        // 🔴漏光（vc115）：每次点保存都换一个 seed → 指纹变化 → 强制重导，
+        // 用户每次「编辑完成」拿到的漏光位置/颜色/强度都不同（模拟胶片未知感）。
+        // 关漏光时 seed 归零，指纹回到稳定值，重复点不重复入库。
+        val seedForSave = if (leakOn) LeakRecipe.freshSeed() else 0L
+        val edit = EditsCodec.FrameEdit(currentFrame(), dateOn, leakOn, seedForSave)
+        leakSeed = seedForSave
         // 整卷全量：所有帧已由 markDirtyAndPersist 同步为同款，这里再确保一遍
         indices.forEach { EditsStore.setFrame(rollId, it, edit) }
         EditExportService.start(this, rollId, indices.toIntArray())

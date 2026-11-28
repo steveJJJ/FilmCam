@@ -155,12 +155,19 @@ class EditExportService : Service() {
         val edit = EditsStore.load(rollId).frames[index] ?: EditsCodec.FrameEdit()
 
         // 参数指纹幂等：同一套参数重复点不重复入库
+        // 🔴漏光 seed 入指纹（vc115）：编辑页每次保存都换 seed → 每次强制重导新效果
         val engineVer = currentEngineVersion()
-        val fp = MotherFilmRegistry.editFingerprint(mother.fingerprint, edit.frame, edit.dateOn, engineVer)
+        val fp = MotherFilmRegistry.editFingerprint(
+            mother.fingerprint, edit.frame, edit.dateOn, engineVer, edit.leakOn, edit.leakSeed
+        )
         if (MotherFilmRegistry.isExported(mother, fp)) {
             Log.i(TAG, "帧 $index 指纹 $fp 已导出过，跳过")
             return true
         }
+        // 漏光配方：同一 seed 在预览/导出/验真重导三处复现同一形态
+        val leak = if (edit.leakOn && edit.leakSeed != 0L) {
+            LeakRecipe.fromSeed(edit.leakSeed)
+        } else null
 
         // 重建 devSettings（与冲洗同源）
         val rollInfo = rollInfoOf(rollId)
@@ -174,6 +181,8 @@ class EditExportService : Service() {
         // 片框版式匹配是在 solve 渲染期才校验的（引擎原文 "does not match this pipeline's
         // overscan layout"）。冲洗侧用 probeRenderOk 小图真跑挑版式，导出侧必须同样真跑，
         // 否则参数"预检通过"却在真正渲染时被拒 → 掉兜底 → 用户看不到片框、还慢。
+        // 片边档漏光若被引擎拒收，降级为无漏光片框 + 本地补漏光
+        var localLeakFallback = false
         var params = mother.recipeJson.ifBlank {
             // 🔴extraEntries 空表封死默认分支：这里构建的是「无框兜底」，绝不能被
             // 全局相框档自动补 overscan（齿孔烤死则编辑页选无框也去不掉，vc114 根因）
@@ -200,10 +209,10 @@ class EditExportService : Service() {
         // v2 加速：片边档若在冲洗时已预渲染好带框成片，直接拿来用（跳过 probeRenderOk
         // 真跑 + 引擎重渲，~5-8s → 0）。预渲染图与下方即时重渲同源（同一套参数构建/
         // gate 裁切/兜底链，见 FramedPreRenderer），所以视觉逐像素一致。
-        // 但预渲染图**没有日期**，日期开启时不能用它。
+        // 但预渲染图**没有日期、没有漏光**，这两个开启时都不能用它。
         val framedPre = MotherNegativeStore.framedFile(rollId, index)
         val useFramedPre = EditsCodec.needsEngineRerender(edit.frame) &&
-            dateImprint == null &&
+            dateImprint == null && leak == null &&
             framedPre.exists() && framedPre.length() > 0
         if (!useFramedPre && EditsCodec.needsEngineRerender(edit.frame)) {
             val gate = runCatching { ShotMeta.fromJson(mother.shotJson)?.gate }.getOrDefault(null)
@@ -223,7 +232,13 @@ class EditExportService : Service() {
                     UndevelopedFilmStore.frameOrientation(rollId, index).let { it == 90 || it == 270 }
                 }
             }.getOrDefault(false)
-            val entries = FilmStockMapper.frameBorderEntries(rollInfo.filmStockId, index, format)
+            // 漏光（vc115）：片边档把 seed 展开成 overscan_leaks + overscan_frame_seed，
+            // 由引擎的 spk_overscan_light 按齿孔几何合成（物理最真）；
+            // 无框/白边档不走这里，导出后由 LeakRenderer 本地线性加色。
+            val engineLeak = leak?.let { it.engineLeaks to it.engineSeed }
+            val entries = FilmStockMapper.frameBorderEntries(
+                rollInfo.filmStockId, index, format, leak = engineLeak
+            )
             // 与冲洗 probeGate 同构：buildParamsJson(extraEntries) + 按真实画幅比例小图真跑。
             // 日期键一起带上：引擎对不认识/越界的键是硬失败，若 `date_imprint_*` 有问题
             // 这里就能提前发现，而不是等到真正重渲才炸掉整帧。
@@ -238,9 +253,9 @@ class EditExportService : Service() {
             val aspect = if (medium) 1f else if (portrait) 2f / 3f else 3f / 2f
             val w = if (portrait) (96 * aspect).toInt().coerceAtLeast(1) else 96
             val h = if (portrait) 96 else (96 / aspect).toInt().coerceAtLeast(1)
-            // 探测结果缓存：同一卷同版式同朝向只真跑一次（每次 ~1-2s），逐帧复用。
-            // key 含 frameNumber 无关项（帧号只是印刷字，不影响版式能否出图）。
-            val probeKey = "${rollInfo.filmStockId}|$mappedPrint|$format|$portrait"
+            // 探测结果缓存：同一卷同版式同朝向同漏光档只真跑一次（每次 ~1-2s），逐帧复用。
+            // 🔴漏光必须进 key：seed 改了参数串就改了，复用旧"通过"会漏掉新 seed 的拒绝。
+            val probeKey = "${rollInfo.filmStockId}|$mappedPrint|$format|$portrait|L${if (engineLeak == null) 0 else 1}"
             val probeErr = frameProbeCache.getOrPut(probeKey) {
                 val err = runCatching { SpektraProcessor.probeRenderOk(applicationContext, framed, w, h) }
                     .onFailure { Log.w(TAG, "帧 $index 片框真跑预检异常: ${it.message}") }
@@ -249,8 +264,33 @@ class EditExportService : Service() {
                 err
             }.let { it.ifEmpty { null } }
             if (probeErr == null) {
-                params = framed // 验证通过，用带片框参数
-                Log.i(TAG, "帧 $index 片框版式 $format ${if (portrait) "竖" else "横"} 真跑通过，带片框出图")
+                params = framed // 验证通过，用带片框参数（含漏光）
+                Log.i(TAG, "帧 $index 片框版式 $format ${if (portrait) "竖" else "横"} 真跑通过，带片框${if (engineLeak != null) "·漏光" else ""}出图")
+            } else if (engineLeak != null) {
+                // 漏光参数被拒（引擎版本/机型不认 seed 键）——降级到**不带漏光的片框**，
+                // 再真跑一次；至少保住齿孔/片基，然后本地补一层漏光。
+                Log.w(TAG, "帧 $index 片框带漏光被拒: $probeErr → 降级无漏光片框 + 本地漏光")
+                val plainEntries = FilmStockMapper.frameBorderEntries(
+                    rollInfo.filmStockId, index, format, leak = null
+                )
+                val plain = app.spektralab.engine.DateImprint.inject(
+                    FilmStockMapper.buildParamsJson(
+                        rollInfo.filmStockId, mappedPrint, effective,
+                        includeStyleMark = false,
+                        extraEntries = plainEntries,
+                    ), dateImprint,
+                )!!
+                val plainKey = "${rollInfo.filmStockId}|$mappedPrint|$format|$portrait|L0"
+                val plainErr = frameProbeCache.getOrPut(plainKey) {
+                    runCatching { SpektraProcessor.probeRenderOk(applicationContext, plain, w, h) }
+                        .getOrNull() ?: ""
+                }.let { it.ifEmpty { null } }
+                if (plainErr == null) {
+                    params = plain
+                    localLeakFallback = true   // 导出后本地补漏光
+                } else {
+                    Log.w(TAG, "帧 $index 无漏光片框也被拒: $plainErr → 本帧不带片框")
+                }
             } else {
                 // 该版式这一朝向引擎不认 —— 不带框，至少保住画面（与冲洗 side 的 frameOkPortrait 同策略）
                 Log.w(TAG, "帧 $index 片框版式 $format 真跑被拒: $probeErr → 本帧不带片框")
@@ -288,6 +328,13 @@ class EditExportService : Service() {
             }
         }
 
+        // 漏光（vc115）：片边档已由引擎合成（上面 framed 参数），这里只处理
+        // 无框/白边档——本地线性光加色，落在白边外扩之前（漏光属于成像层，
+        // 白边是相纸压条留白，不能被漏光染上）。
+        if (leak != null && (edit.frame != EditsCodec.FRAME_FILM || localLeakFallback)) {
+            LeakRenderer.applyToJpeg(tmpOut, leak)
+        }
+
         // 白边：最后一步
         val finalSize = if (EditsCodec.needsWhiteBorder(edit.frame)) {
             WhiteBorderRenderer.applyToJpeg(tmpOut)
@@ -321,10 +368,19 @@ class EditExportService : Service() {
             if (fastPath && full.exists()) {
                 full.inputStream().use { ins -> tmpOut.outputStream().use { os -> ins.copyTo(os) } }
                 // fast-path 只在「日期关闭 + 白边/无框」时成立，所以这里不用再叠日期
+                if (leak != null && edit.frame != EditsCodec.FRAME_FILM) {
+                    LeakRenderer.applyToJpeg(tmpOut, leak)
+                }
                 if (EditsCodec.needsWhiteBorder(edit.frame)) WhiteBorderRenderer.applyToJpeg(tmpOut)
             } else {
                 val retry = rerender(mother, paramsWithDate, tmpOut, fallbackJson = fallbackWithDate)
                 if (!retry.ok) throw IllegalStateException("重导失败: ${retry.message}")
+                // 重导覆盖 tmpOut：片边档漏光在 paramsWithDate 里（引擎合成）；
+                // 无框/白边档（含片边档降级）漏光是本地层，必须重叠（同一 seed → 形态不变）
+                if (leak != null && (edit.frame != EditsCodec.FRAME_FILM || localLeakFallback)) {
+                    LeakRenderer.applyToJpeg(tmpOut, leak)
+                }
+                if (EditsCodec.needsWhiteBorder(edit.frame)) WhiteBorderRenderer.applyToJpeg(tmpOut)
             }
             // 11-17 真机：重导后仍不合格绝不入册——空白底片重导一万次还是噪点，
             // 按导出失败处理（上方 catch 已有 Toast），废片留在暗房由用户删除。

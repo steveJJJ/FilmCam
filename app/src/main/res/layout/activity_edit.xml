@@ -199,6 +199,61 @@
                     android:background="@drawable/bg_edit_choice" />
             </RadioGroup>
         </LinearLayout>
+
+        <!-- 漏光开关（vc115）：与日期同款铭牌 pill；每次保存换 seed，效果随机 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/edit_leak_label"
+                android:textColor="#FF9A86"
+                android:textSize="12sp"
+                android:letterSpacing="0.16" />
+
+            <RadioGroup
+                android:id="@+id/rgEditLeak"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginStart="10dp">
+
+                <RadioButton
+                    android:id="@+id/rbLeakOff"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:minWidth="56dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/edit_leak_off"
+                    android:textColor="@color/edit_choice_text"
+                    android:textSize="12sp"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:checked="true"
+                    android:background="@drawable/bg_edit_choice" />
+
+                <RadioButton
+                    android:id="@+id/rbLeakOn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:minWidth="56dp"
+                    android:layout_marginStart="4dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/edit_leak_on"
+                    android:textColor="@color/edit_choice_text"
+                    android:textSize="12sp"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:background="@drawable/bg_edit_choice" />
+            </RadioGroup>
+        </LinearLayout>
     </LinearLayout>
 
     <!-- 档位提示（左）+ 滑动切换提示（右） -->

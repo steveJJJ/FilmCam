@@ -82,7 +82,7 @@ class EditPageContractTest {
     fun `片边档有可感知预览 白边档复用真实渲染器`() {
         val act = read("java/com/filmcam/app/develop/EditActivity.kt") ?: return
         assertTrue("片边档本地齿孔示意", act.contains("drawFilmEdgePreview("))
-        assertTrue("白边档复用 WhiteBorderRenderer", act.contains("FRAME_WHITE -> WhiteBorderRenderer.apply(src)"))
+        assertTrue("白边档复用 WhiteBorderRenderer", act.contains("FRAME_WHITE -> WhiteBorderRenderer.apply(out)"))
     }
 
     @Test
@@ -255,7 +255,7 @@ class EditPageContractTest {
         assertTrue("预览读 framedFile", act.contains("MotherNegativeStore.framedFile(rollId, currentIdx)"))
         assertTrue("片边档优先用真实带框图", act.contains("frame == EditsCodec.FRAME_FILM && framedFile.exists()"))
         assertTrue("带框图缩略加载防OOM", act.contains("inSampleSize = sample"))
-        assertTrue("假齿孔仅作老卷回落", act.contains("drawFilmEdgePreview(src)  // 老卷无 framed.jpg 的回落"))
+        assertTrue("假齿孔仅作老卷回落", act.contains("drawFilmEdgePreview(out)  // 老卷无 framed.jpg 的回落"))
     }
 
     @Test

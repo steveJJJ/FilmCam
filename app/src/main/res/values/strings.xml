@@ -389,7 +389,7 @@ App 版本：%1$s (%2$d)
     <string name="eng_slow_mode">档位</string>
     <string name="eng_lens_blur">镜头柔度</string>
     <string name="eng_lens_hint">Sonnar 在底片上的柔度（机身属性，不随胶卷换）</string>
-    <string name="eng_lens_note">0 = 关（纯数码锐）· 4 察觉不到 · 8 轻微 · 12 默认 · 20 明显柔 · 35 奶油。改完下一次冲洗生效</string>
+    <string name="eng_lens_note">0 = 关（纯数码锐）· 4 默认（细节保留）· 8 轻微 · 12 f/5.6-8 观感 · 20 明显柔 · 35 奶油。改完下一次冲洗生效</string>
     <string name="eng_jpeg_norm">JPEG 输入校正</string>
     <string name="eng_jpeg_norm_hint">退掉手机 ISP 多加的那层色彩（仅 JPG / 导入）</string>
     <string name="eng_jpeg_norm_note">默认 70%（v73：用户反馈 JPG 仍偏浓，按 11-08 真机三档插值上调；满档上限同步由 35% 提到 45%）· 0 = 关（与旧版逐像素一致）· 100% 会偏淡偏亮。机身设置面板的「色彩浓度」三档与这根滑杆共用同一档位，面板上显示标准 / 淡 / 原始；拖到中间值则显示「自定义」。整卷统一：由首帧统计定一个基准，一卷 36 张共用，不会忽浓忽淡；平淡、夜景与近单色画面会自动减弱甚至不校正。不认机型：只量输入被 ISP 调了多少，不同手机自动得到不同强度。只作用 JPG 与导入照片，RAW 不受影响，也不动胶片和印相参数。改完下一次冲洗生效</string>
@@ -593,5 +593,11 @@ App 版本：%1$s (%2$d)
     <string name="perm_dlg_notif_body">冲洗完成时靠它通知你。可在设置里开启。</string>
     <string name="perm_dlg_go_settings">去设置</string>
     <string name="perm_dlg_dismiss">知道了</string>
+
+    <!-- 暗房编辑页：随机漏光（vc115） -->
+    <string name="edit_leak_label">漏光</string>
+    <string name="edit_leak_on">开</string>
+    <string name="edit_leak_off">关</string>
+    <string name="edit_hint_leak">漏光已开：每次保存都会随机生成一个新效果（位置/颜色/强度都不同），模拟胶片机身漏光的未知感</string>
 
 </resources>

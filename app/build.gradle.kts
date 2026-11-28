@@ -20,7 +20,7 @@ android {
         applicationId = "com.filmcam.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 114
+        versionCode = 115
         versionName = "1.0.0"
     }
 
@@ -36,6 +36,11 @@ android {
     }
 
     buildTypes {
+        // 漏光功能真机验证用：独立包名/应用名，与 Play 签名版共存，不覆盖用户数据。
+        // 验证完删掉这个 debug 块即可恢复。
+        getByName("debug") {
+            applicationIdSuffix = ".leaktest"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

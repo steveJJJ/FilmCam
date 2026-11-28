@@ -151,10 +151,11 @@ class FilmStockMapperTest {
 
     @Test
     fun `镜头层带标定过的 lens_blur_um`() {
-        // Sonnar 在底片上的柔度，真机 matrix 扫描标定（0~35μm 全收，12μm=f/5.6-8 观感）。
-        // 默认 12，工程师「冲洗参数」面板可全局覆盖（键 filmcam_dev_lens_blur）。
+        // Sonnar 在底片上的柔度，真机 matrix 扫描标定（0~35μm 全收）。
+        // 11-28 用户拍板默认 4μm（保留细节），工程师「冲洗参数」面板可全局覆盖（键 filmcam_dev_lens_blur）。
         val obj = JSONObject(FilmStockMapper.buildParamsJson("kodak_portra_400", "kodak_portra_endura"))
-        assertEquals(12.0, obj.optDouble("lens_blur_um"), 1e-6)
+        assertEquals(FilmStockMapper.LENS_BLUR_UM.toDouble(), obj.optDouble("lens_blur_um"), 1e-6)
+        assertEquals(4.0, obj.optDouble("lens_blur_um"), 1e-6)
         // 常量与白名单自洽：这个键必须真的在引擎白名单里
         assertTrue(FilmStockMapper.ENGINE_KNOWN_KEYS.contains("lens_blur_um"))
     }

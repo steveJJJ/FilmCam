@@ -16,9 +16,18 @@ object EditsCodec {
     const val FRAME_FILM = 1
     const val FRAME_WHITE = 2
 
+    /**
+     * 相框三档：0=无(OFF) / 1=片边(FULL,引擎overscan) / 2=白边(WHITE,本地合成)。
+     *
+     * 漏光（vc115）：leakOn 是用户开关；leakSeed 每次**保存**重新生成，
+     * 让同一卷同一档每次成片的漏光形态都不同（模拟胶片"不知道这次从哪漏"）。
+     * seed 必须进导出指纹，否则幂等会跳过重导、用户看不到新效果。
+     */
     data class FrameEdit(
         val frame: Int = FRAME_WHITE,
         val dateOn: Boolean = false,
+        val leakOn: Boolean = false,
+        val leakSeed: Long = 0L,
     ) {
         init {
             require(frame in FRAME_NONE..FRAME_WHITE) { "非法相框档: $frame" }
@@ -45,6 +54,8 @@ object EditsCodec {
             o.put("index", idx)
             o.put("frame", e.frame)
             o.put("dateOn", e.dateOn)
+            o.put("leakOn", e.leakOn)
+            o.put("leakSeed", e.leakSeed)
             arr.put(o)
         }
         root.put("frames", arr)
@@ -67,7 +78,9 @@ object EditsCodec {
             val frame = o.optInt("frame", FRAME_WHITE)
             out.frames[idx] = FrameEdit(
                 frame = if (validFrame(frame)) frame else FRAME_WHITE,
-                dateOn = o.optBoolean("dateOn", false)
+                dateOn = o.optBoolean("dateOn", false),
+                leakOn = o.optBoolean("leakOn", false),
+                leakSeed = o.optLong("leakSeed", 0L),
             )
         }
         return out
@@ -78,7 +91,8 @@ object EditsCodec {
         edits.frames[index] ?: FrameEdit()
 
     /** 是否值得持久化：与缺省不同才写，减小 json。 */
-    fun isDefault(e: FrameEdit): Boolean = e.frame == FRAME_WHITE && !e.dateOn
+    fun isDefault(e: FrameEdit): Boolean =
+        e.frame == FRAME_WHITE && !e.dateOn && !e.leakOn && e.leakSeed == 0L
 
     /** 纯决策：该档是否走引擎片框重渲（片边=FILM 才走；白边/无框都不走）。 */
     fun needsEngineRerender(frame: Int): Boolean = frame == FRAME_FILM
