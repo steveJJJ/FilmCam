@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin 由 AGP 9 内置支持，kotlin-android 插件已移除。
 }
 
 // 签名信息放在项目根的 keystore.properties（不入库）
@@ -20,7 +20,7 @@ android {
         applicationId = "com.filmcam.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 115
+        versionCode = 116
         versionName = "1.0.0"
     }
 
@@ -55,9 +55,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    // AGP 9 内置 Kotlin 的 jvmTarget 默认跟随 compileOptions.targetCompatibility（17），
+    // 原 kotlinOptions { jvmTarget = "17" } 已按官方迁移指南移除。
     buildFeatures {
         viewBinding = true
     }

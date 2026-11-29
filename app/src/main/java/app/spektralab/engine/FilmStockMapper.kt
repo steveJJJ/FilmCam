@@ -537,7 +537,9 @@ object FilmStockMapper {
      *           filmcam_dev_glare_<stockId> / filmcam_dev_exposure_ev_<stockId> /
      *           filmcam_dev_paper_<stockId>（stockId 即引擎 film_stock id，[a-z0-9_]）。
      * 范围钳制：grain/halation 0–2，glare 0–6，exposureEv −1.5–+1.5 EV。
-     * 未写过的卷全部回退到 DevSettings 默认值（1.0/1.0/3.0/0.0/null）。
+     * 未写过的卷回退到逐卷默认值：halation 走 [defaultHalationAmount]
+     * （CineStill 800T = 0.30，其它 = 1.0），grain/glare/exposure 仍为
+     * DevSettings 默认值（1.0/3.0/0.0/null）。
      *
      * 旧键 `filmcam_dev_print_exposure_<stockId>` 已废：那个值会同时改片框浓度，
      * 现在曝光整体在输入层做（见 [PRINT_EXPOSURE_LOCKED]），旧值读出来就丢掉。
@@ -545,7 +547,9 @@ object FilmStockMapper {
     fun readDevSettings(context: Context, filmStockId: String): DevSettings {
         val sp = context.getSharedPreferences("filmcam", Context.MODE_PRIVATE)
         val grain = sp.getFloat("filmcam_dev_grain_$filmStockId", 1.0f).coerceIn(0f, 2f)
-        val halation = sp.getFloat("filmcam_dev_halation_$filmStockId", 1.0f).coerceIn(0f, 2f)
+        val halation = sp.getFloat(
+            "filmcam_dev_halation_$filmStockId", defaultHalationAmount(filmStockId)
+        ).coerceIn(0f, 2f)
         val glare = sp.getFloat("filmcam_dev_glare_$filmStockId", 3.0f).coerceIn(0f, 6f)
         val exposureEv = sp.getFloat("filmcam_dev_exposure_ev_$filmStockId", 0f)
             .coerceIn(INPUT_EV_MIN, INPUT_EV_MAX)
@@ -975,6 +979,24 @@ object FilmStockMapper {
      * 只对 `halation_amount` 乘系数，仍钳在 0–2 的已验证区间内。
      */
     const val FLASH_HALATION_BOOST = 1.5f
+
+    /**
+     * CineStill 800T 的 halation 默认强度（11-29 真机 + 实拍对照标定）。
+     *
+     * 引擎按 profile 的 `antihalation: no` 走无防光晕层模型，默认 halation_amount=1.0 时
+     * 红晕半径明显过大：同一张标定图（白点 r=8px）的 10% 强度半径约 55px，
+     * 而 Photo Jottings / CineStill 官网实拍样张里 800T 的红晕是紧贴高光的红环，
+     * 量级约 25px。真机 A/B 探针实测 halation_amount 同时控制红晕半径与强度
+     * （0.25 → 约 29px，0.50 → 约 40px），而 `halation_scatter_amount` 在
+     * 0.25–1.00 区间对半径没有可测影响；因此按这张胶卷单独收默认到 0.30，
+     * 其它胶卷保持冻结模板 1.0。用户显式调过的工程师面板值仍然优先。
+     */
+    const val CINESTILL_HALATION_DEFAULT = 0.30f
+    const val DEFAULT_HALATION_AMOUNT = 1.0f
+
+    /** 按胶卷取 halation 默认值；只 CineStill 800T 有特殊标定。 */
+    fun defaultHalationAmount(filmStockId: String): Float =
+        if (filmStockId == "cinestill_800t") CINESTILL_HALATION_DEFAULT else DEFAULT_HALATION_AMOUNT
 
     /**
      * 直闪帧追加的引擎参数（键-值对，值是 JSON 字面量）。

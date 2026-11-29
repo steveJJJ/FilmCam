@@ -81,7 +81,9 @@ object DevParamsDialog {
         fun syncUi() {
             tvRoll.text = try { FilmStockMapper.stockDisplayName(selRollId) } catch (_: Throwable) { selRollId }
             sbGrain.progress = (prefs.getFloat(devKey("grain"), 1.0f) * 100).toInt()
-            sbHalation.progress = (prefs.getFloat(devKey("halation"), 1.0f) * 100).toInt()
+            sbHalation.progress = (
+                prefs.getFloat(devKey("halation"), FilmStockMapper.defaultHalationAmount(selRollId)) * 100
+                ).toInt()
             sbGlare.progress = (prefs.getFloat(devKey("glare"), 3.0f) * 100).toInt()
             tvGrain.text = String.format("%.2f", sbGrain.progress / 100f)
             tvHalation.text = String.format("%.2f", sbHalation.progress / 100f)

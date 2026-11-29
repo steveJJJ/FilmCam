@@ -248,6 +248,39 @@ class FilmStockMapperTest {
     }
 
     @Test
+    fun `CineStill 800T 默认 halation 收紧其它胶卷不变`() {
+        // 11-29 实拍/真机标定：引擎默认 1.0 的红晕半径约为实拍参考的两倍，
+        // 只把 800T 默认收到 0.30；用户显式调过的 prefs 仍可覆盖。
+        assertEquals(0.30f, FilmStockMapper.defaultHalationAmount("cinestill_800t"), 1e-6f)
+        assertEquals(1.0f, FilmStockMapper.defaultHalationAmount("kodak_portra_400"), 1e-6f)
+        assertEquals(1.0f, FilmStockMapper.defaultHalationAmount("kodak_vision3_500t"), 1e-6f)
+
+        val obj = JSONObject(
+            FilmStockMapper.buildParamsJson(
+                "cinestill_800t",
+                "kodak_endura_premier",
+                FilmStockMapper.DevSettings(
+                    halationAmount = FilmStockMapper.defaultHalationAmount("cinestill_800t")
+                ),
+            )
+        )
+        assertEquals(0.30, obj.getDouble("halation_amount"), 1e-6)
+        // 直闪仍按 1.5 倍增强，但基数已经是收紧后的值
+        val flash = JSONObject(
+            FilmStockMapper.buildParamsJson(
+                "cinestill_800t",
+                "kodak_endura_premier",
+                FilmStockMapper.DevSettings(
+                    halationAmount = FilmStockMapper.defaultHalationAmount("cinestill_800t")
+                ),
+                includeStyleMark = false,
+                flashShot = true,
+            )
+        )
+        assertEquals(0.45, flash.optDouble("halation_amount"), 1e-6)
+    }
+
+    @Test
     fun `用户覆盖相纸与曝光后按覆盖值输出`() {
         val settings = FilmStockMapper.DevSettings(
             grainAmount = 1.5f,

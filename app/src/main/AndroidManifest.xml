@@ -119,6 +119,7 @@
             android:name=".flash.FlashPairActivity"
             android:exported="false"
             android:screenOrientation="fullSensor"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="keyboard|keyboardHidden|navigation|uiMode|orientation|screenLayout|screenSize|smallestScreenSize|density|touchscreen" />
 
         <!-- 暗房冲洗 -->

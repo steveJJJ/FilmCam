@@ -20,6 +20,7 @@ import com.filmcam.app.develop.ExifReader
 import com.filmcam.app.film.FlashCalibStore
 import com.filmcam.app.film.ShotMeta
 import com.filmcam.app.film.UndevelopedFilmStore
+import com.filmcam.app.ui.EdgeToEdge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +60,14 @@ class CalibListActivity : AppCompatActivity() {
         // 列表可能从暗房冷启动直达，init 幂等，保证 prefs 一定可用。
         UndevelopedFilmStore.init(applicationContext)
         setContentView(R.layout.activity_calib_list)
+        // Play Vitals：targetSdk 36 下系统强制边到边，此页此前漏接 EdgeToEdge，
+        // 返回箭头/标题会被状态栏压住、列表末行会被导航栏盖住。
+        // 顶部 inset 加在内容根（推下整页），底部 inset 加在 RecyclerView（保留末行）。
+        EdgeToEdge.setup(
+            this,
+            topView = EdgeToEdge.contentRoot(this),
+            bottomView = findViewById(R.id.rvCalib),
+        )
         findViewById<View>(R.id.btnCalibBack)?.setOnClickListener { finish() }
         adapter = CalibAdapter(samples, { pos -> openAt(pos) }, { pos, mark -> setMark(pos, mark) })
         findViewById<RecyclerView>(R.id.rvCalib).apply {

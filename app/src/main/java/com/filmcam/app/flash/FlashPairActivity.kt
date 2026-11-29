@@ -14,6 +14,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.filmcam.app.R
+import com.filmcam.app.ui.EdgeToEdge
 import com.filmcam.app.ui.Haptics
 import com.filmcam.app.ui.hapticClick
 import java.text.SimpleDateFormat
@@ -99,6 +100,12 @@ class FlashPairActivity : AppCompatActivity(), FlashPairEngine.Listener {
         // 那「跳回认灯」就不是导航 bug，而是状态没恢复。
         android.util.Log.w("FlashPairNav", "onCreate nullState=${savedInstanceState == null}")
         setContentView(R.layout.activity_flash_pair)
+        // Play Vitals：此页此前漏接 EdgeToEdge。根布局原有固定 20dp/18dp 上下留白
+        // 在 targetSdk 36 的强制边到边下不够——标题与底部机身键会被系统栏压住。
+        // 同一 View 同时作为 top/bottom 目标，把系统栏 inset 叠加到原有留白上。
+        EdgeToEdge.contentRoot(this)?.let { root ->
+            EdgeToEdge.setup(this, topView = root, bottomView = root)
+        }
         engine = FlashPairEngine(this).also { it.listener = this }
         store = FlashProfileStore(this)
 

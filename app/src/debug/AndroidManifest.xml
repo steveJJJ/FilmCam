@@ -5,5 +5,9 @@
             android:name="com.filmcam.app.debug.LeakProbeActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
+            android:name="com.filmcam.app.debug.HalationProbeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>
