@@ -92,10 +92,10 @@ class I18nContractTest {
     }
 
     @Test
-    fun `四套新语言资源键与占位符对齐简体`() {
+    fun `六套新语言资源键与占位符对齐简体`() {
         val base = stringsOf("res/values/strings.xml")
         assertTrue("简体资源读取失败", base.isNotEmpty())
-        listOf("zh-rTW", "zh-rHK", "ja", "ko").forEach { loc ->
+        listOf("zh-rTW", "zh-rHK", "ja", "ko", "sw", "tr").forEach { loc ->
             val target = stringsOf("res/values-$loc/strings.xml")
             assertEquals("$loc 键集合不一致：缺 ${base.keys - target.keys} 多 ${target.keys - base.keys}",
                 base.keys, target.keys)

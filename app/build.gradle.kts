@@ -20,7 +20,7 @@ android {
         applicationId = "com.filmcam.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 117
+        versionCode = 118
         versionName = "1.0.0"
     }
 

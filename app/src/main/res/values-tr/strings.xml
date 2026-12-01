@@ -1,0 +1,635 @@
+<resources>
+    <string name="app_name">Relic Cam</string>
+
+    <!-- 关于页 -->
+    <string name="about_intro">Telefonunuzu bir Contax T3\'e dönüştürün.
+
+Vizör gerçek optik dünyayı gösterir; her deklanşör 36 karelik bir film sarar; film bitince karanlık odaya götürürsünüz ve film motoru her kareyi o filmin tarifiyle geliştirir.
+
+Geliştirilene dek ne çektiğinizi kimse bilemez — filmin eğlencesi budur.</string>
+    <string name="percent_fmt">%1$d%%</string>
+    <string name="about_self_title">RELIC CAM, GNU GPL-3.0-or-later lisansıyla dağıtılır</string>
+    <string name="about_self_body">Bu proje GPL-3.0 SpektraLab film simülasyon motorunu kullandığı için GPL-3.0-or-later ile dağıtılır: kaynağı aynı lisansla açıkça paylaşmak ve bildirimleri korumak koşuluyla özgürce kullanabilir, değiştirebilir ve yeniden dağıtabilirsiniz.
+Depo henüz herkese açık değildir; lisans koşulları gereği kaynak talep üzerine sağlanır.</string>
+    <string name="about_paypal">PayPal ile bağış</string>
+    <!-- PayPal 赞赏页；留空时不展示入口 -->
+    <string name="appreciate_paypal_url" translatable="false">https://paypal.me/Stevejjjjjj</string>
+    <!-- 微信赞赏码为纯图片展示，无链接可跳。此字段预留作未来扩展，当前留空、代码不引用。 -->
+    <string name="appreciate_wechat_url" translatable="false"></string>
+    <string name="about_feedback">Sorun bildir</string>
+    <string name="feedback_subject">RELIC CAM sorun bildirimi %1$s / cihaz %2$s %3$s / Android %4$s (API %5$d)</string>
+    <string name="feedback_body">Karşılaşılan sorun:
+(kısa açıklama, örn. "12. karede geliştirme takıldı", "deklanşör çalışmıyor", "vizör çerçevesi kaymış")
+
+Yeniden üretme adımları:
+1.
+2.
+3.
+
+Beklenen sonuç:
+
+Hata mesajı (çökme veya hata varsa tam yığını yapıştırın, istisna adı en önemlisidir):
+(örn. IllegalStateException / Resources$NotFoundException / IOException /
+ OutOfMemoryError: Failed to allocate … free bytes … until OOM /
+ JNI weak global ref table overflow (0x1fff=8191 entries) vb.)
+
+adb logcat kesiti (isteğe bağlı, bilgisayarda adb logcat | findstr FILMCAM komutunu çalıştırın, ilgili satırları yapıştırın):
+
+—— Aşağıdaki bilgiler otomatik üretilmiştir, lütfen koruyun ——
+Uygulama sürümü: %1$s (%2$d)
+Cihaz: %3$s %4$s
+Sistem: Android %5$s (API %6$d)
+Ekran: %7$dx%8$d @%9$ddpi
+Kullanılabilir bellek: %10$d MB / toplam %11$d MB
+</string>
+    <string name="feedback_email_missing">Geri bildirim e-postası henüz yapılandırılmadı</string>
+    <string name="feedback_no_mail_app">Kullanılabilir e-posta uygulaması yok</string>
+    <!-- 接收问题反馈的邮箱；留空时点击会提示未配置 -->
+    <string name="app_feedback_email" translatable="false">837226902ah@gmail.com</string>
+    <!-- 留空则关于页不显示索取入口；填入邮箱后自动变成可点击的 mailto 链接 -->
+    <string name="app_source_email" translatable="false"></string>
+    <string name="about_oss_summary">RELIC CAM, bu açık kaynak projelerin ve malzeme yazarlarının eserleri üzerine kuruludur — tüm geliştiricilerin cömert paylaşımına teşekkür ederiz.
+Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve motor kaynakları CC BY-SA 4.0 kapsamında kullanılır; ayrıntılı lisans ve kaynaklar için dokunun.</string>
+
+    <!-- 开源致谢：名称 | 作者/组织 | 许可证 | 链接 | 修改说明(可选) -->
+    <string-array name="oss_credits">
+        <item>SpektraLab for Android（Vulkan 后端适配、JNI、Android 原生引擎库）|SAINTTaiYi|GPL-3.0-or-later|https://github.com/SAINTTaiYi/SpektraLab-Android|本项目直接使用该移植提供的原生引擎库与工程结构，并按 App 需求做了裁剪与调整</item>
+        <item>SpektraLab 物理胶片 / 相纸模拟引擎（上游）|JamesQiu2005 及 SpektraLab 贡献者|GPL-3.0-or-later|https://github.com/JamesQiu2005/SpektraLab</item>
+        <item>spektrafilm 胶片模型、28 款实测配置与放大 LUT|Andrea Volpato|CC BY-SA 4.0|https://github.com/andreavolpato/spektrafilm|原素材已按本项目需求调整（ISO 适配与本地化命名），同样以 CC BY-SA 4.0 分发</item>
+        <item>SpektraFilm 引擎资源（profiles / LUT / 常量表）|SpektraLab · JamesQiu2005|CC BY-SA 4.0|https://creativecommons.org/licenses/by-sa/4.0/|资源包已按本项目需要裁剪（仅保留所用型号），同样以 CC BY-SA 4.0 分发</item>
+        <item>LibRaw RAW 解码库|LibRaw 贡献者|LGPL-2.1 / CDLL|https://github.com/LibRaw/LibRaw</item>
+        <item>libjpeg-turbo JPEG 编解码库|libjpeg-turbo 贡献者|BSD-3-Clause / IJG / Zlib|https://github.com/libjpeg-turbo/libjpeg-turbo</item>
+        <item>Little CMS 2 色彩管理引擎|Marti Maria Saguer|MIT|https://github.com/mm2/Little-CMS</item>
+        <item>zlib 数据压缩库|Jean-loup Gailly、Mark Adler|zlib License|https://github.com/madler/zlib</item>
+        <item>LLVM libc++ 运行时|LLVM Project|Apache-2.0 with LLVM exception|https://github.com/llvm/llvm-project</item>
+        <item>Android Jetpack（AndroidX）：Core / AppCompat / RecyclerView / ViewPager2 / ConstraintLayout / Lifecycle / ExifInterface|Google LLC|Apache-2.0|https://github.com/androidx/androidx</item>
+        <item>Material Components for Android|Google LLC|Apache-2.0|https://github.com/material-components/material-components-android</item>
+        <item>Kotlin / Kotlinx Coroutines|JetBrains|Apache-2.0|https://github.com/JetBrains/kotlin</item>
+        <item>Coil 图片加载库|Coil Contributors|Apache-2.0|https://github.com/coil-kt/coil</item>
+        <item>DSEG7 七段数码管字体|keshikan|SIL OFL 1.1|https://github.com/keshikan/DSEG</item>
+        <item>Imprint 印刷体与等宽字体|Google Fonts · Croscore(Red Hat) · Bitstream/DejaVu|SIL OFL 1.1|https://fonts.google.com/</item>
+        <item>stb 单文件库|Sean Barrett|MIT / Public Domain|https://github.com/nothings/stb</item>
+        <item>org.json|JSON.org|JSON License|https://github.com/stleary/JSON-java</item>
+        <item>JUnit 4|Eclipse Foundation|EPL-1.0|https://github.com/junit-team/junit4</item>
+    </string-array>
+
+    <!-- 成片信息面板 -->
+    <string name="info_group_shooting">Çekim parametreleri</string>
+    <string name="info_group_develop">Geliştirme parametreleri</string>
+    <string name="info_group_engine">Motor</string>
+    <string name="info_tap_hint">Film bilgilerini görmek için fotoğrafa dokunun</string>
+    <string name="info_no_exif">Bu fotoğrafta film bilgisi yok</string>
+
+    <!-- 设置弹窗 -->
+    <string name="set_title">Ayarlar</string>
+    <string name="set_close">Kapat</string>
+    <string name="set_body">Gövde</string>
+    <string name="set_datestamp">Tarih damgası</string>
+    <string name="set_haptic">Titreşim yoğunluğu</string>
+    <string name="set_language">Dil</string>
+    <string name="set_quality">Geliştirme kalitesi</string>
+    <string name="set_dev">Geliştirme parametreleri</string>
+    <string name="set_about">RELIC CAM hakkında</string>
+    <string name="quality_full">Tam</string>
+    <string name="quality_standard">Standart</string>
+    <string name="set_style">Çıktı stili</string>
+    <string name="style_print">Baskı</string>
+    <string name="style_frontier">Frontier tarama</string>
+    <string name="style_noritsu">Noritsu tarama</string>
+    <string name="set_color">Renk yoğunluğu</string>
+    <string name="set_raw">RAW negatif</string>
+    <string name="set_flash">Harici flaş yönetimi</string>
+    <string name="set_flash_none">Eşleştirilmedi</string>
+    <string name="set_flash_multi">%1$d adet</string>
+    <string name="raw_unavailable">Desteklenmiyor</string>
+    <string name="color_strength_standard">Standart</string>
+    <string name="color_strength_soft">Soluk</string>
+    <string name="color_strength_original">Orijinal</string>
+    <string name="color_strength_custom">Özel %1$d%%</string>
+    <string name="set_slow">Uzun pozlama</string>
+    <string name="set_wb">Beyaz dengesi</string>
+    <string name="slow_off">Kapalı</string>
+    <string name="slow_natural">Doğal</string>
+    <string name="slow_frequent">Sık</string>
+    <string name="set_slow_unsupported">Bu cihaz manuel pozlamayı desteklemiyor, uzun pozlama kullanılamaz</string>
+    <string name="lang_pick_title">Gövde dilini seçin</string>
+    <string name="lang_pick_sub">Arayüz ve film açıklamaları birlikte değişir · dokunduğunuz an uygulanır</string>
+    <string name="lang_system">Sistemi izle</string>
+    <string name="lang_zh">Basitleştirilmiş Çince</string>
+    <string name="lang_en">English</string>
+    <string name="common_on">Açık</string>
+    <string name="common_off">Kapalı</string>
+    <string name="body_black">Siyah titanyum</string>
+    <string name="body_titan">Titanyum gümüş</string>
+    <string name="haptic_low">Düşük</string>
+    <string name="haptic_mid">Orta</string>
+    <string name="haptic_strong">Güçlü</string>
+
+    <!-- 设置面板做成机身铭牌：标题下的一行小字 + 六项「名称 / 说明」列表 -->
+    <string name="set_subtitle">Gövde ayarları</string>
+    <string-array name="set_labels">
+        <item>@string/set_body</item>
+        <item>@string/set_haptic</item>
+        <item>@string/set_wb</item>
+        <item>@string/set_language</item>
+        <item>@string/set_quality</item>
+        <item>@string/set_color</item>
+        <item>@string/set_raw</item>
+        <item>@string/set_flash</item>
+        <item>@string/set_about</item>
+    </string-array>
+    <string-array name="set_hints">
+        <item>Siyah titanyum / titanyum gümüş gövde kabuğu</item>
+        <item>Film sarma ve tuşların motor gücü</item>
+        <item>Bir renk düzeltme filtresi değiştirmek gibidir, çekimden sonra da sabit kalır; üstten görünür vizör yatay kaydırıldığında o kademenin nominal renk sıcaklığı görünür (≈K, ölçüm değildir)</item>
+        <item>Sistemi izle / Basitleştirilmiş Çince / English</item>
+        <item>Tam = orijinal çözünürlük, yavaş; Standart ≈ 12 megapiksel, yaklaşık 3 kat hızlı</item>
+        <item>Telefon ISP\'sinin eklediği renk katmanını kaldırın: Standart / Soluk / Orijinal, yalnızca JPG ve içe aktarılan fotoğraflar, RAW değişmez; mühendislik konsolunda 0–100% ince ayar</item>
+        <item>Çekim sırasında RAW negatif de kaydedilir (DNG), geliştirme telefon ISP\'sini atlar, ayrıntı ve granür gerçek negatife daha yakın; desteklenmiyorsa otomatik JPEG\'e düşer, mühendislik konsolunda aynı anahtar</item>
+        <item>Eşleştirilmiş harici flaşı görüntüleyin, kopyalayın veya silin; başkasının profilini içe aktarın veya yeni bir flaşı kendiliğinden öğrenerek eşleştirin</item>
+        <item>Gövde plakası ve lisanslar</item>
+    </string-array>
+
+    <!-- ===== 主页 MainActivity / 布局通用文案 ===== -->
+
+    <!-- 通用按钮 -->
+    <string name="main_ok">Tamam</string>
+    <string name="main_cancel">İptal</string>
+
+    <!-- 首次进入引导 -->
+    <string name="main_guide_start">Kılavuzu başlat</string>
+
+    <!-- v82 快速上手卡（段1，三屏翻页） -->
+    <string name="qs_title_1">Bu bir film kamerası</string>
+    <string name="qs_body_1">Gerçek film gibi: önce film takın, çekim yapın, sonra geliştirmek için karanlık odaya gidin.
+
+· PORTRA 400 sizin için takılı, hemen çekebilirsiniz
+· Film değiştirmek için sol alttaki film simgesine dokunun — portre, manzara, siyah beyaz ve slide stilleri farklıdır
+· Bir film 36 kare çeker</string>
+    <string name="qs_title_2">Çekimden sonra karanlık odada geliştirin</string>
+    <string name="qs_body_2">Çektikten sonra hemen galeriye bakmayın: negatif hâlâ filmde, geliştirmeden önce galeri boş görünür — bu bir arıza değil.
+
+· Karanlık odaya girmek için sağ alttaki DARKROOM\'a dokunun
+· Geliştirilmemiş kartta «Geliştir»e dokunun, fotoğraflar otomatik galeriye geçer
+· İlk kareyi çektiğinizde kamera karanlık oda girişini doğrudan işaretler</string>
+    <string name="qs_title_3">Şimdi adım adım göstereceğiz</string>
+    <string name="qs_body_3">Sırayla yapın, kamerayı öğreneceksiniz:
+
+① Film seçmek için film simgesine dokunun
+② Gövde plakasına dokunup Pro\'ya girin, ISO\'yu ayarlayın, deklanşörü itin
+③ Tekrar plakaya dokunup otomatik moda dönün
+④ Odaklamak için vizöre dokunun, pozlamayı ayarlamak için yukarı/aşağı kaydırın
+⑤ Deklanşöre basıp ilk kareyi çekin
+⑥ Geliştirilmiş fotoğrafı görmek için karanlık odaya gidin</string>
+    <string name="qs_next">Sonraki</string>
+    <string name="about_spec_quickstart">Hızlı başlangıç</string>
+    <string name="about_quickstart_action">Tekrar oynat</string>
+
+    <!-- 段2：机顶 LCD 实操引导（八步，做对自动前进，超时 15s 跳过）
+         点阵屏可用逻辑宽约 78dp，文案必须短（≤10字）才不会被自动缩到看不清 -->
+    <string name="guide_roll">Film simgesine dokun · film seç</string>
+    <string name="guide_pro_enter">Gövde plakasına dokun · Pro\'ya gir</string>
+    <string name="guide_iso">Plakada sola/sağa kaydır · ISO ayarla</string>
+    <string name="guide_shutter_speed">Vizör ölçeğini it · deklanşör ayarla</string>
+    <string name="guide_pro_exit">Plakaya tekrar dokun · otomatiğe dön</string>
+    <string name="guide_focus">Vizöre dokun · odakla</string>
+    <string name="guide_ev">Çerçevede yukarı/aşağı kaydır · pozlama ayarla</string>
+    <string name="guide_shoot">Deklanşöre bas · ilk kareyi çek</string>
+    <!-- 高亮框上的步骤胶囊：极短，跟 LCD 长句分工（框说点哪，屏说做什么） -->
+    <string name="guide_tag_roll">Film seç</string>
+    <string name="guide_tag_pro_enter">Pro\'ya gir</string>
+    <string name="guide_tag_iso">ISO ayarla</string>
+    <string name="guide_tag_shutter">Deklanşör ayarla</string>
+    <string name="guide_tag_pro_exit">Otomatiğe dön</string>
+    <string name="guide_tag_focus">Odakla</string>
+    <string name="guide_tag_ev">Pozlama ayarla</string>
+    <string name="guide_tag_shoot">İlk kareyi çek</string>
+    <!-- 段3：首张落卷后带去暗房冲洗（LCD 常驻 + 框暗房字牌 + 暗房页接力提示） -->
+    <string name="guide_darkroom">Karanlık odaya dokun · filmi geliştir</string>
+    <string name="guide_tag_darkroom">Karanlık odaya git</string>
+
+    <!-- v82 段3：首卷护栏 -->
+    <string name="guide_first_frame">1/36 kare · filmi bitirip karanlık odada geliştir</string>
+    <string name="guide_third_frame">12/36 çekildi · karanlık odaya gidebilirsiniz, geliştirince fotoğraf görünür</string>
+    <string name="lcd_notice_first_dev_done">İlk film geliştirildi · %1$d fotoğraf çıktı</string>
+
+    <!-- 胶卷拍完：引导去暗房 -->
+    <string name="main_roll_finished_title">Film bitti</string>
+    <string name="main_roll_finished_body">Bu filmde 36 kare çekildi, geliştirmek için karanlık odaya gidin</string>
+    <string name="main_roll_finished_develop">Geliştirmeye git</string>
+    <string name="main_roll_finished_later">Sonra</string>
+    <string name="main_roll_finished_code">ROLL FULL</string>
+
+    <!-- 冲洗参数弹窗 -->
+    <string name="main_dev_reset">Bu filmin varsayılanına dön</string>
+    <string name="main_dev_paper_auto">Otomatik (filmin varsayılanına göre)</string>
+    <string name="main_dev_slide_no_paper">— (slide doğrudan geliştirilir, fotoğraf kağıdı yok)</string>
+
+    <!-- 胶卷 / 相纸选择弹窗 -->
+    <string name="main_pick_film_title">Film seçin</string>
+    <string name="main_pick_paper_title">Fotoğraf kağıdı seçimi</string>
+
+    <!-- 白平衡预设（闪光开启时，预览上左右拖动切换） -->
+    <string name="main_wb_incandescent">Akkor lambası</string>
+    <string name="main_wb_fluorescent">Floresan</string>
+    <string name="main_wb_daylight">Gün ışığı</string>
+    <string name="main_wb_cloudy">Bulutlu</string>
+    <string name="main_wb_shade">Gölge</string>
+    <string name="main_wb_twilight">Alacakaranlık</string>
+
+    <!-- Toast 提示 -->
+    <string name="main_toast_develop_first">Lütfen önce mevcut filmi geliştirin</string>
+    <string name="main_toast_no_roll_to_rewind">Geri sarılacak film yok</string>
+    <string name="main_toast_settings_failed">Ayar kaydedilemedi: %1$s</string>
+    <string name="main_toast_permission_required">Kamera/Bluetooth izni gerekli</string>
+    <string name="main_toast_save_failed">Kaydedilemedi: %1$s</string>
+    <string name="main_toast_capture_error">Çekim hatası: %1$s</string>
+    <string name="main_toast_capture_timeout">Çekim zaman aşımı</string>
+    <string name="main_toast_preview_map_test">Önizleme eşleme testi: %1$d</string>
+
+    <!-- 闪光 / ISO / 快门状态文字 -->
+    <string name="main_flash_off">Flaş: kapalı</string>
+    <string name="main_flash_internal">Flaş: dahili</string>
+    <string name="main_flash_external">Flaş: harici</string>
+    <!-- 氙气灯回电提示：闪光后电容需要数秒充满，期间再拍会偏弱 -->
+    <string name="main_flash_recharging">Şarj oluyor</string>
+    <!-- 外闪档黑片侦测（11-22）：灯没电/失联拍出黑片时 LCD 提示，照常落卷由用户决定删留 -->
+    <string name="main_flash_miss_notice">Flaş tetiklenmedi · pilini kontrol et</string>
+    <string name="main_external_status">Harici flaş: %1$s</string>
+    <string name="main_flash_pair_needed">Harici flaş eşleştirilmedi, eşleştirme başlatılıyor</string>
+    <string name="main_flash_pair_cancel">Eşleştirme tamamlanmadı, flaş kapalıya döndürüldü</string>
+    <string name="main_external_on">Harici: açık</string>
+    <string name="main_external_off">Harici: kapalı</string>
+    <string name="main_pro_label">Profesyonel</string>
+    <string name="main_iso_auto">ISO otomatik</string>
+    <string name="main_iso_value">ISO %1$d</string>
+    <string name="main_shutter_auto">Deklanşör otomatik</string>
+    <!-- 左下胶卷信息（隐藏控件）：胶卷名 / 类型 / 剩余张数 -->
+    <string name="main_film_info">%1$s
+RENKLİ NEGATİF
+ISO500 · kalan %2$d kare</string>
+
+    <!-- ===== 布局：无障碍描述 ===== -->
+    <string name="main_cd_flash">Flaş</string>
+    <string name="main_cd_settings">Ayarlar</string>
+    <string name="main_cd_film_current">Mevcut film</string>
+    <string name="main_cd_film_advancing">Film sarılıyor</string>
+    <string name="main_cd_film_icon">Film simgesi</string>
+    <string name="main_darkroom">Karanlık oda</string>
+    <string name="gallery_import">Geliştirmek için fotoğraf içe aktar</string>
+    <string name="gallery_calib_list">Kalibrasyon örnekleri</string>
+    <string name="calib_list_title">Harici flaş kalibrasyon örnekleri</string>
+    <string name="calib_list_hint">Çektikten hemen sonra kaydedilir, geliştirme gerekmez. Her satır harici flaş kademelerinden bir kareyi gösterir: güç / ISO / deklanşör / mesafe / parlaklık. TTL\'yi özetlerken filtrelemek için bu satıra «iyi» veya «kötü» işaretini koyun.</string>
+    <string name="calib_list_empty">Henüz harici flaş kalibrasyon örneği yok. «Harici flaş» kademesine geçip (Pro moduna da girmeniz önerilir) bir kare çekin, buraya dönün — geliştirme gerekmez.</string>
+    <string name="calib_list_no_ext">Filmde fotoğraf var ama hiçbiri «harici flaş» kademesinde değil (kalibrasyon yalnızca EXT kademesinde kaydedilir). Gövde flaş kademesini EXT\'e alın, A2\'yi bağlayıp bir kare çekin.</string>
+    <string name="calib_list_count">%1$d örnek</string>
+    <string name="calib_mark_none">İşaretlenmedi</string>
+    <string name="calib_row_good">✓ iyi</string>
+    <string name="calib_row_bad">✗ kötü</string>
+    <string name="calib_row_clear">Temizle</string>
+    <string name="calib_frame_raw">Geliştirilmemiş negatif</string>
+    <string name="calib_frame_developed">Geliştirilmiş fotoğraf</string>
+    <string name="eng_calib_scope">Kalibrasyon kayıt kapsamı</string>
+    <string name="eng_calib_scope_hint">Kalibrasyon örnekleri (örnek kütüphanesi / iyi-kötü işaretleri) varsayılan olarak yalnızca «harici flaş» kademesinde kaydedilir; tüm fotoğraflara geçirirseniz her kare örnek kimliği gönderir (güç/mesafe yine flaşa özgüdür).</string>
+    <string name="calib_scope_ext">Yalnızca harici flaş kademesi</string>
+    <string name="calib_scope_all">Tüm fotoğraflar</string>
+    <string name="gallery_import_pick_film">Hangi film takılsın?</string>
+    <string name="gallery_import_too_many">Bir film en fazla 36 kare alır, ilk 36\'sı alındı</string>
+    <string name="gallery_import_busy">Geliştirilmemiş bir film var, önce onu geliştirin</string>
+    <string name="gallery_import_none">Bu fotoğraflar okunamadı</string>
+    <string name="gallery_import_failed">İçe aktarma başarısız: %1$s</string>
+
+    <!-- ===== 布局：胶卷选择底部弹层 ===== -->
+    <string name="main_sort_hint">Sıralamak için uzun basıp sürükleyin</string>
+
+    <!-- ===== 布局：冲洗参数面板 ===== -->
+    <string name="main_dev_roll_row">Film</string>
+    <string name="main_dev_group_develop">Geliştirme · DEVELOP</string>
+    <string name="main_dev_grain">Granür yoğunluğu</string>
+    <string name="main_dev_halation">Parlama yoğunluğu</string>
+    <string name="main_dev_glare">Işık saçılması yoğunluğu</string>
+    <string name="main_dev_group_print">Büyütme · PRINT</string>
+    <string name="main_dev_enlarger_exposure">Pozlama telafisi (yalnızca görüntüye etkir)</string>
+    <string name="main_dev_paper_row">Fotoğraf kağıdı seçimi</string>
+    <string name="main_dev_paper_hint">Otomatik = filmin markasının önerdiği kağıt eşlemesi (örn. Kodak negatif için Portra Endura, sinema filmi için Kodak 2383); elle geçersiz kılmak için üstteki satıra dokunun</string>
+
+    <!-- ===== 布局：工程师模式 ===== -->
+    <string name="main_debug_softfocus_prob">Odak kaçırma simülasyonu olasılığı (0% = kapalı)</string>
+    <string name="main_debug_note">Bu seçenekler geliştirme amaçlıdır, normal kullanımda ayarlanmasına gerek yoktur.</string>
+
+    <!-- ===== 布局：关于页 ===== -->
+    <string name="main_about_title">Hakkında</string>
+    <string name="main_about_subtitle">CONTAX T3 · dijital film kamerası</string>
+    <string name="main_about_tip_title">Geliştiriciye bir kahve ısmarlayın</string>
+    <string name="main_about_tip_body">Bağımsız geliştirmeyi destekleyin — QR kodu tarayın veya aşağıdaki PayPal\'ı kullanın</string>
+    <string name="main_cd_tip_code">Bağış kodu</string>
+    <string name="main_cd_paypal">PayPal ile bağış</string>
+    <string name="main_about_oss">Açık kaynak teşekkürleri</string>
+
+    <!-- ===== 布局：暗房显影页 ===== -->
+    <string name="main_dev_screen_title">Karanlık odada geliştirme</string>
+    <string name="main_dev_shake_hint">Geliştirmeyi hızlandırmak için telefonu sallayın</string>
+    <string name="main_dev_background">Arka planda geliştirme</string>
+
+    <!-- ===== 布局：相册页 ===== -->
+    <string name="main_undeveloped_rolls">Geliştirilmemiş filmler</string>
+    <string name="main_no_photos">Fotoğraf yok</string>
+    <string name="gallery_empty_title">Henüz geliştirilmiş fotoğraf yok</string>
+    <string name="gallery_empty_hint">Negatif hâlâ kamerada. Bir filmi bitirip geri sarın, karanlık odada geliştirin; fotoğraflar burada görünecek.</string>
+    <string name="gallery_undeveloped_hint">Geliştirilecek bir film var · geliştirmek için dokunun</string>
+
+    <!-- ===== 布局：成片查看 ===== -->
+    <string name="main_shoot_same">Aynı tarzda çek</string>
+    <string name="viewer_share">Paylaş</string>
+    <!-- 外闪手动标定样本的事后标记（11-22） -->
+    <string name="viewer_calib_title">Harici flaş kalibrasyon örneği</string>
+    <string name="viewer_calib_mark_good">İyi örnek olarak işaretle</string>
+    <string name="viewer_calib_mark_bad">Kötü örnek olarak işaretle</string>
+    <string name="viewer_calib_mark_clear">İşareti temizle</string>
+    <string name="viewer_calib_none">Bu fotoğraf harici flaş kalibrasyon örneği değil</string>
+
+    <!-- ===== 关于页铭牌：规格表 ===== -->
+    <string name="about_spec_model">MODEL MODEL</string>
+    <string name="about_spec_model_value" translatable="false">RELIC CAM</string>
+    <string name="about_spec_lens">LENS LENS</string>
+    <string name="about_spec_lens_value" translatable="false">35mm f/2.8</string>
+    <string name="about_spec_film">FILM FİLM</string>
+    <string name="about_spec_film_value" translatable="false">36 EXP</string>
+    <string name="about_spec_engine">MOTOR ENGINE</string>
+    <string name="about_spec_engine_value" translatable="false">SpektraLab</string>
+    <string name="about_spec_version">SÜRÜM VER</string>
+    <string name="about_support">DESTEK SUPPORT</string>
+    <string name="about_credits">AÇIK KAYNAK CREDITS</string>
+
+    <!-- ===== 内购：工程模式 Pro ===== -->
+    <string name="about_spec_pro">PRO MODU PRO</string>
+    <string name="pro_state_locked">Kilitli</string>
+    <string name="pro_state_unlocked" translatable="false">PRO</string>
+    <string name="pro_price_loading">Alınıyor…</string>
+    <string name="pro_buy">%1$s kilidini aç</string>
+    <string name="pro_dialog_title">Mühendislik modu (Pro)</string>
+    <string name="pro_dialog_body">Mühendislik modu, meraklılar için uzman panelidir: giriş pozlamasını, büyütme pozlamasını, emülsiyon ve baskı katmanı parametrelerini elle kalibre ederek her filmi damak zevkinize göre geliştirebilirsiniz.
+
+Tek seferlik satın almadır, abonelik değildir — satın aldıktan sonra süresiz kullanılır; yeniden kurulumda veya telefon değiştirince tek dokunuşla geri yüklenir, tekrar ücret alınmaz.
+
+Relic Cam\'in kendisi internet izni yoktur; satın alma işlemini uygulamayı kurduğunuz mağaza yapar, çektiğiniz fotoğraflar bu telefondan asla çıkamaz.</string>
+    <string name="pro_dialog_buy">Satın alıp kilidi aç</string>
+    <string name="pro_dialog_later">Daha sonra</string>
+    <string name="pro_unlock_ok">Mühendislik modu açıldı, teşekkürler</string>
+    <string name="pro_unavailable">Satın alma şu anda tamamlanamıyor, lütfen daha sonra tekrar deneyin</string>
+    <string name="pro_not_ready">Fiyat alınıyor, lütfen bir kez daha dokunun</string>
+
+    <!-- ===== 关于页（AboutActivity 代码内文案） ===== -->
+    <string name="about_tap_more">%1$s · %2$d kez daha dokunun</string>
+    <string name="about_no_browser">Kullanılabilir tarayıcı yok</string>
+    <string name="about_feedback_email_channel">E-posta ile geri bildirim</string>
+    <string name="about_feedback_wechat_channel">WeChat grubuna katılıp bildir</string>
+    <!-- v81 反馈弹窗：机身铭牌风格（副题 / 副蚀刻说明 / 两行 hint / 底部备注） -->
+    <string name="about_feedback_subtitle">Geri bildirim kanalı</string>
+    <string name="about_feedback_hint">Sorununuzu iletmek için bir yöntem seçin</string>
+    <string name="about_feedback_mail_hint">Sürüm, cihaz ve tanılama raporu otomatik eklenir</string>
+    <string name="about_feedback_wechat_hint">LazyRofin WeChat kimliğini kopyalayın, gruba katılıp anlatın</string>
+    <string name="about_feedback_note">E-posta sistem e-posta uygulamasıyla gönderilir, tanılama raporu gövdededir, silebilirsiniz</string>
+    <string name="feedback_diag_header">—— Cihaz tanılama raporu (otomatik üretildi, bu e-postaya eklendi; isterseniz silebilirsiniz) ——</string>
+    <string name="feedback_diag_unavailable">(Cihaz tanılama raporu şu anda kullanılamıyor, lütfen geri bildiriminizde cihaz ve sistem sürümünü belirtin)</string>
+    <string name="about_spec_update">GÜNCELLEME UPDATE</string>
+    <string name="about_update_action">Kontrol etmek için dokunun</string>
+    <string name="update_checking">Güncelleme kontrol ediliyor…</string>
+    <string name="update_no_update">Zaten en güncel sürüm</string>
+    <string name="update_available">Yeni sürüm bulundu, indiriliyor</string>
+    <string name="update_open_page">İndirme sayfası açıldı</string>
+    <string name="update_no_browser">Tarayıcı veya mağaza uygulaması yok</string>
+    <string name="update_flow_failed">Uygulama içi güncelleme başlatılamadı, indirme sayfası açıldı</string>
+    <string name="update_downloaded">Yeni sürüm indirildi, kurulum için uygulamayı yeniden başlatın</string>
+    <string name="update_restart">Şimdi yeniden başlat</string>
+    <string name="update_later">Sonra</string>
+    <string name="about_wechat_id_label">WeChat kimliği</string>
+    <string name="about_wechat_copied">WeChat kimliği %1$s kopyalandı, gruba katılmak için WeChat\'te arayın</string>
+    <string name="about_source_request">Kaynak isteği: %1$s</string>
+    <string name="about_source_subject">RELIC CAM kaynak isteği</string>
+    <string name="about_gpl_full">GNU GPL-3.0 tam metni</string>
+    <string name="hidden_title">Mühendislik modu</string>
+    <string name="eng_mode_title">Mühendislik modu</string>
+    <string name="eng_mode_on_toast">Mühendislik modu açıldı: hakkında sayfasında sürüm numarasına bir kez dokunun</string>
+    <string name="eng_mode_off_toast">Mühendislik modu kapalı, yeniden açmak için hakkında sayfasında sürüm numarasına 10 kez dokunun</string>
+    <string name="eng_slow_hint">Düşük ışıkta filmin deklanşör hızıyla çekin, o titreme film gibidir</string>
+    <string name="eng_slow_mode">Kademe</string>
+    <string name="eng_lens_blur">Lens yumuşaklığı</string>
+    <string name="eng_lens_hint">Sonnar\'ın negatifteki yumuşaklığı (gövde özelliği, filmle değişmez)</string>
+    <string name="eng_lens_note">0 = kapalı (tam dijital keskinlik) · 4 varsayılan (ayrıntı korunur) · 8 hafif · 12 f/5.6-8 görünümü · 20 belirgin yumuşaklık · 35 kremsi. Değişiklik bir sonraki geliştirmede etkir</string>
+    <string name="eng_jpeg_norm">JPEG giriş düzeltmesi</string>
+    <string name="eng_jpeg_norm_hint">Telefon ISP\'sinin eklediği renk katmanını kaldırın (yalnızca JPG / içe aktarma)</string>
+    <string name="eng_jpeg_norm_note">Varsayılan 70% (v73: kullanıcı geri bildiriminde JPG hâlâ çok doygun, 11-08 gerçek cihaz üç kademeli enterpolasyonla yukarı çekildi; üst sınır da 35% ile 45% arasına çıkarıldı) · 0 = kapalı (eski sürümle piksel piksel aynı) · 100% soluk ve parlak olur. Gövde ayar panelindeki «Renk yoğunluğu» üç kademesi bu kaydırıcıyla aynı kademeyi paylaşır; panelde standart / soluk / orijinal gösterilir; ara değere sürüklenirse «Özel» gösterilir. Tüm film tekdüze: ilk kare istatistiği bir taban değer belirler, 36 kare bunu paylaşır, renk dalgalanmaz; soluk, gece ve tek renge yakın karelerde düzeltme otomatik zayıflar veya kapanır. Cihaz tanımaz: yalnızca ISP\'nin girdiyi ne kadar değiştirdiğini ölçer, farklı telefonlar farklı yoğunluk alır. Yalnızca JPG ve içe aktarılan fotoğraflara etkir, RAW etkilenmez, film ve baskı parametrelerine dokunmaz. Değişiklik bir sonraki geliştirmede etkir</string>
+    <string name="eng_jpeg_norm_off">Kapalı</string>
+    <string name="eng_raw_negative">RAW negatif</string>
+    <string name="eng_raw_hint">Deklanşör aynı anda RAW da kaydeder (16 bit Bayer, ISP ton eşleme/otomatik beyaz dengesi/çoklu kare birleştirmesi atlanır), DNG negatif olarak özel dizine kaydedilir (yaklaşık 25–40 MB/kare), geliştirme RAW oturumuyla yapılır. Başarısız olursa otomatik JPG yoluna düşer, kare kaybolmaz</string>
+    <string name="eng_raw_unavailable">RAW negatif (bu cihaz desteklemiyor)</string>
+    <string name="eng_cc">Renk ince ayarı</string>
+    <string name="eng_cc_hint">Cilt tonu sarı, yeterince beyaz değil — büyütme filtresiyle düzeltin (yalnızca baskı kademesi)</string>
+    <string name="eng_cc_y">Sıcaklık</string>
+    <string name="eng_cc_y_warm">Sıcak · sarı</string>
+    <string name="eng_cc_y_cold">Soğuk · beyaz</string>
+    <string name="eng_cc_m">Yeşil ↔ Macenta</string>
+    <string name="eng_cc_m_magenta">Macenta</string>
+    <string name="eng_cc_m_green">Yeşil</string>
+    <string name="eng_cc_scale">Filtre yoğunluğu</string>
+    <string name="eng_cc_note">Cilt tonu sarıysa sıcaklığı «soğuk · beyaz»a çekin; hâlâ sarıysa biraz macenta ekleyin. İki filtre de zayıftır (sonuna kadar çekseniz de bir iki renk kademesi kaydırır), değişimi görmek için filtre yoğunluğunu artırın. Varsayılan 0/0 = renk düzeltmesi yok (hiç filtre tuşu gönderilmez); kaydırıcıları oynatınca anında etkir. Yalnızca baskı çıkışını etkiler (mağaza tarama kendi düzeltmesini korur), filmle değişmez, değişiklik bir sonraki geliştirmede etkir</string>
+    <string name="eng_cc_off">Kapalı</string>
+    <string name="eng_style_hint">Büyütme makinesi fotoğraf kağıdına mı bastırır, yoksa mağaza negatifi mi tarar</string>
+    <string name="eng_dev_hint">Granür · parlama · ışık saçılması · pozlama telafisi · kağıt (film bazında kaydedilir)</string>
+    <string name="hidden_slow_trigger">Uzun pozlama tetikleme mekanizması</string>
+    <string name="hidden_slow_prob">Tam olasılık: aynı sahne bazen bulanık, bazen değil</string>
+    <string name="hidden_slow_real">Tam gerçekçi: düşük ışıkta uzun pozlama kaçınılmaz, zar atılmaz</string>
+    <string name="hidden_slow_mix">Gerçekçi + hafif rastgele: uzun pozlama kaçınılmaz, bazen bir kademe daha</string>
+    <string name="hidden_slow_note">Üçü de bu sayfadaki «Uzun pozlama»nın doğal veya sık konumunda olmasını gerektirir; gündüz ve flaş altında tetiklenmez.</string>
+    <string name="hidden_save">Kaydet</string>
+    <string name="hidden_saved">Kaydedildi</string>
+    <string name="hidden_diag_title">Geliştirme süresi tanılaması DEVELOP TIMING</string>
+    <string name="hidden_diag_none">Henüz geliştirme kaydı yok</string>
+    <string name="hidden_diag_copied">Tanılama bilgisi kopyalandı</string>
+
+    <!-- 崩溃日志：native 层崩下来是整进程闪退，logcat 常常抓不到，只能落盘看 -->
+    <string name="hidden_crash_title">Çökme günlüğü CRASH LOG</string>
+    <string name="hidden_crash_none">Henüz çökme kaydı yok</string>
+    <string name="hidden_crash_copy">Kopyala</string>
+    <string name="hidden_crash_clear">Temizle</string>
+    <string name="hidden_crash_cleared">Çökme günlüğü temizlendi</string>
+
+    <!-- 11-21 换卷列表：当前装机卷的琥珀刻字 -->
+    <string name="film_current_badge">Takılı</string>
+    <!-- 外闪自学习配对向导（vc86 第三层） -->
+    <string name="flash_pair_title">Harici flaş eşleştirme</string>
+    <string name="flash_pair_subtitle">Kendiliğinden öğrenen eşleştirme · FLASH PAIRING</string>
+    <string name="flash_pair_scan_hint">Yakındaki BLE cihazları taranıyor… Sistem tarafından eşleştirilmiş flaşlar en üste gelir, doğrudan dokunun. Sistem eşleştirme isteği çıkarırsa «Eşleştir»e dokunun.</string>
+    <string name="flash_pair_unnamed">Adsız cihaz</string>
+    <string name="flash_pair_bonded_tag">Eşleştirildi</string>
+    <string name="flash_pair_step1">Adım 1 · flaşı seçin</string>
+    <string name="flash_pair_step2">Adım 2 · komut kanalını seçin</string>
+    <string name="flash_pair_step3">Adım 3 · tetikleme komutunu bulun</string>
+    <string name="flash_pair_rescan">Yeniden tara</string>
+    <string name="flash_pair_trial_hint">Aday komutlara tek tek dokunun, birini gönderip flaşa bakın. Flaş çaktıysa alttaki yeşil düğmeye dokunup kaydedin. (Sihirbaz yalnızca flaşı değiştirir, kamerayı etkilemez)</string>
+    <string name="flash_pair_manual_hint">Komutu elle girin (hex)</string>
+    <string name="flash_pair_send">Dene</string>
+    <string name="flash_pair_confirm">Flaş çaktı, eşleştirmeyi kaydet</string>
+    <string name="flash_pair_none">Hiçbiri çakmadı, sonraki kanala geçin</string>
+    <string name="flash_pair_test_again">Kaydettikten sonra bir kez daha deneyin</string>
+    <string name="flash_pair_finish">Tamamlandı</string>
+    <string name="flash_pair_connected">Bağlandı, komut kanalları okunuyor…</string>
+    <string name="flash_pair_disconnected">Bağlantı kesildi</string>
+    <string name="flash_pair_chars_found">%1$d yazılabilir kanal bulundu</string>
+    <string name="flash_pair_no_write_char">Bu flaş yazılabilir kanal sunmuyor, kendiliğinden öğrenme yapılamaz</string>
+    <string name="flash_pair_write_fail">Komut %1$s yazılamadı</string>
+    <string name="flash_pair_connecting">%1$s cihazına bağlanılıyor…</string>
+    <string name="flash_pair_sent_mark">Denenen</string>
+    <string name="flash_pair_try_next">Kanal listesine dönüp bir başkasını deneyin</string>
+    <string name="flash_pair_bad_hex">Komut biçimi hatalı: 2, 4 veya 6 haneli onaltılık olmalı, örn. 05 00</string>
+    <string name="flash_pair_save_fail">Profil kaydedilemedi</string>
+    <string name="flash_pair_saved">Kaydedildi: %1$s
+Tetikleme komutu %2$s
+Çekimde bu flaş otomatik kullanılacak</string>
+    <string name="flash_pair_saved_title">Eşleştirilmiş flaşlar</string>
+    <string name="flash_pair_saved_empty">Henüz eşleştirilmiş flaş yok. Harici flaş kademesine geçince bu sayfa otomatik açılır.</string>
+    <string name="flash_pair_delete">Sil</string>
+    <string name="flash_pair_page1">Sayfa 1 · flaşı tanı</string>
+    <string name="flash_pair_page2">Sayfa 2 · komut kanalı</string>
+    <string name="flash_pair_page3">Sayfa 3 · deneme çakışı</string>
+    <string name="flash_pair_page4">Sayfa 4 · tamamlandı</string>
+    <string name="flash_pair_group_paired">Sistem tarafından eşleştirildi · flaş adayları</string>
+    <string name="flash_pair_group_nearby">Yakındaki BLE yayınları</string>
+    <string name="flash_pair_group_other">Diğer eşleştirilmiş cihazlar</string>
+    <string name="flash_pair_hint_nobond">Deklanşör tuşlu flaşlar sistem tarafından HID olarak otomatik eşleştirilip bağlanır, bağlanınca yayın yapmaz. Sistem Bluetooth\'undan eşleştirmeyi silmeyin — silseniz de otomatik geri gelir.</string>
+    <string name="flash_pair_hint_dialog">Android eşleştirme isteği çıkarırsa «Eşleştir»e dokunun.</string>
+    <string name="flash_pair_hint_near">Flaş adını yayınlamayabilir: sinyal gücüne, MAC son hanelerine ve kısa servis koduna bakın; flaşı telefona yaklaştırmak tanımayı kolaylaştırır.</string>
+    <string name="flash_pair_manual_mac_hint">MAC\'i elle girin, örn. DA:BA:CD:E2:BE:B0</string>
+    <string name="flash_pair_manual_mac_btn">MAC ile bağlan</string>
+    <string name="flash_pair_bad_mac">MAC biçimi hatalı</string>
+    <string name="flash_pair_back">← Önceki adım</string>
+    <string name="flash_pair_exit">Çık</string>
+    <string name="flash_pair_primary_rescan">Yeniden tara</string>
+    <string name="flash_pair_primary_relight">Flaşı yeniden seç</string>
+    <string name="flash_pair_primary_confirm">Flaş çaktı · eşleştirmeyi kaydet</string>
+    <string name="flash_pair_primary_finish">Tamamlandı · vizöre dön</string>
+    <string name="flash_pair_status_scan">SCANNING</string>
+    <string name="flash_pair_status_connecting">CONNECTING</string>
+    <string name="flash_pair_status_connected">CONNECTED</string>
+    <string name="flash_pair_status_trial">TRIAL</string>
+    <string name="flash_pair_status_paired">PAIRED</string>
+    <string name="flash_pair_paired_title">Eşleştirildi</string>
+    <string name="flash_pair_next_hint">Bir sonraki harici flaş kademesinde doğrudan bu flaşa bağlanılacak</string>
+    <string name="flash_pair_no_candidate">Flaş özelliği taşıyan eşleştirilmiş cihaz bulunamadı, aşağıdaki yayınlara bakabilir veya MAC\'i elle girebilirsiniz</string>
+    <string name="flash_pair_disconnect_hint">Bağlantı kesildi, flaş seçmek için 1. sayfaya dönün</string>
+    <string name="flash_pair_recommended">Önerilen · şeffaf geçiş</string>
+    <string name="flash_pair_config_char">Yapılandırma sınıfı</string>
+    <string name="flash_pair_char_hint">Önerilen kanallar en üste alındı; yapılandırma özellikleri flaşı çaktırmaz, seçmeyin.</string>
+    <string name="flash_pair_write_busy">Önceki komut hâlâ yanıt bekliyor, biraz bekleyip tekrar dokunun</string>
+    <string name="flash_pair_reconnecting">Kanal yanıt vermiyor · yeniden bağlanılıyor</string>
+    <string name="flash_pair_reconnected">Yeniden bağlandı · lütfen tekrar deneyin</string>
+    <string name="flash_pair_write_rejected">Cihaz bu komutu reddetti</string>
+    <string name="flash_pair_trial_channel">Mevcut kanal %1$s</string>
+    <string name="flash_pair_advanced">Gelişmiş · diğer eşleştirilmişler / elle MAC   ▾</string>
+    <string name="flash_pair_advanced_open">Gelişmiş · diğer eşleştirilmişler / elle MAC   ▴</string>
+    <string name="flash_pair_no_candidate_hint">Flaş adayı bulunamadı: ① flaşı açın ② sistemin eşleştirmeyi tamamlamasını bekleyin ③ eşleştirilmiş listeyi yenilemek için alttaki «Yeniden tara»ya dokunun.</string>
+    <string name="flash_pair_not_recommended">Aşağıdakiler yapılandırma özellikleridir, flaşı çaktırmaz</string>
+    <string name="flash_pair_frame_untested">Delenmedi · %1$d adet</string>
+    <string name="flash_pair_frame_tried">Denendi · %1$d adet   %2$s</string>
+    <string name="flash_pair_expand">Genişlet</string>
+    <string name="flash_pair_collapse">Daralt</string>
+    <string name="flash_pair_hit">Çaktı</string>
+    <string name="flash_pair_hit_mark">✓ İsabet</string>
+    <string name="flash_pair_hit_first">Önce bu satıra dokunup deneyin, flaş çakarsa «Çaktı»ya dokunun</string>
+    <string name="flash_pair_primary_confirm_with">Bunu kaydet · %1$s</string>
+    <string name="flash_pair_frame_disabled_hint">Ana düğme yanmıyor: önce bir satıra dokunun, flaş çakarsa «Çaktı»ya dokunun</string>
+    <!-- 神牛 A2 专用快速试闪：通用候选帧撞不上 1000,Test，识别到 A2 才显示 -->
+    <string name="flash_pair_a2_quick">Godox A2 hızlı deneme · otomatik çift çakış</string>
+    <string name="flash_pair_a2_hint">A2 algılandı: hızlı düğmeye dokunun, flaş modunu sıfırlayıp doğrulanmış deneme karesini iki kez gönderir. Ksenon çaktıysa alttaki «Eşleştirmeyi kaydet»e dokunun.</string>
+    <string name="flash_pair_a2_reset">A2 · flaş modunu sıfırla</string>
+    <string name="flash_pair_a2_fire1">A2 · deneme çakışı 1/2 (ilk çakış flaş tarafından yutulabilir)</string>
+    <string name="flash_pair_a2_fire2">A2 · deneme çakışı 2/2 · flaşa bakın</string>
+    <string name="flash_pair_a2_done">A2 · iki kez çakıldı, ksenon çaktıysa alttaki «Eşleştirmeyi kaydet»e dokunun</string>
+    <string name="flash_pair_a2_no_cmd">A2 · FEC7 bulunamadı, doğrudan deneyin (yalnızca LED çakabilir)</string>
+    <string name="flash_pair_a2_no_char">A2 · FFF1 deneme kanalı bulunamadı, başka kanal seçin</string>
+    <!-- FotorGear COB 快速配对：已验证 FFE0 / FFE1 + 05 00，不再逐条试候选帧 -->
+    <string name="flash_pair_fg_quick">FotorGear hızlı eşleştirme · tek dokunuşla deneme</string>
+    <string name="flash_pair_fg_hint">FotorGear algılandı: hızlı düğmeye dokunun, doğrulanmış 05 00 komutunu gönderir (yaklaşık 200 ms\'de ışık çıkar). Flaş çaktıysa alttaki «Eşleştirmeyi kaydet»e dokunun.</string>
+    <string name="flash_pair_fg_fire">FotorGear · deneme çakışı sürüyor (yaklaşık 200 ms sonra ışık)</string>
+    <string name="flash_pair_fg_done">FotorGear · denendi, flaş çaktıysa alttaki «Eşleştirmeyi kaydet»e dokunun</string>
+    <string name="flash_pair_fg_no_char">FotorGear · FFE1 deneme kanalı bulunamadı, başka kanal seçin</string>
+    <string name="flash_pair_copy_profile">Profili kopyala (arkadaşa / foruma yapıştırabilirsiniz)</string>
+    <string name="flash_pair_copied">Profil kopyalandı</string>
+    <string name="flash_pair_copy_empty">Kopyalanacak profil yok</string>
+    <string name="flash_pair_done_meta">MAC    %1$s
+KANAL     %2$s
+TETİK   %3$s
+EŞLEŞTİ %4$s   ·   ÖĞRENİLDİ</string>
+    <string name="flash_pair_lcd_paired">PAIRED · harici flaş hazır</string>
+    <string name="main_external_status_named">Harici flaş: %1$s · %2$s</string>
+
+    <!-- ===== 外闪灯管理：设置面板可见入口 + 向导管理模式 ===== -->
+    <string name="flash_pair_manage_title">Harici flaş yönetimi</string>
+    <string name="flash_pair_manage_subtitle">HARİCİ FLAŞ / PROFİLLER</string>
+    <string name="flash_pair_status_manage">MANAGE</string>
+    <string name="flash_pair_manage_header">Eşleştirilmiş flaşlar  %1$d</string>
+    <string name="flash_pair_manage_hint">Profil, tetikleme komutunu flaşın MAC adresiyle hatırlar; «Flaş: harici»ye geçince flaşa otomatik bağlanır. Profili kopyalayıp arkadaşınıza gönderebilir, yapıştırılan metinle başkasının profilini içe aktarabilirsiniz.</string>
+    <string name="flash_pair_manage_empty">Henüz eşleştirilmiş flaş yok. «Yeni flaş eşleştir»e dokunun veya «Flaş: harici»ye geçince eşleştirme otomatik açılır.</string>
+    <string name="flash_pair_manage_import">Profili panodan içe aktar</string>
+    <string name="flash_pair_manage_import_ok">Profil içe aktarıldı: %1$s</string>
+    <string name="flash_pair_manage_import_fail">Panoda tanınabilir profil metni yok</string>
+    <string name="flash_pair_primary_pair_new">＋ Yeni flaş eşleştir</string>
+    <string name="flash_pair_copy_short">Kopyala</string>
+    <string name="flash_pair_manage_deleted">%1$s silindi</string>
+    <string name="flash_pair_manage_row_meta">%1$s   KANAL %2$s   TETİK %3$s</string>
+
+    <!-- 切到 EXT 档：机顶 EV 拨盘就地变成闪光灯细档补偿 -->
+    <string name="lcd_notice_flash_ev_fine">Harici flaş telafisi 0,5 EV/kademe</string>
+
+    <!-- ===== 腰平取景（P0 骨架）：设置行 + 半屏控件条 ===== -->
+    <string name="a2_lamp_code">A2 LAMP</string>
+    <string name="a2_lamp_ready">Komut kanalı hazır (FEC7)</string>
+    <string name="a2_lamp_not_ready">Hazır değil: harici flaş kademesinde A2\'ye bağlanınca kullanılabilir</string>
+    <string name="a2_lamp_brightness">Modelleme lambası parlaklığı (0–100, 0 = kapalı)</string>
+    <string name="a2_lamp_cct">Renk sıcaklığı (1–100, 100 = beyaz ışık)</string>
+    <string name="a2_lamp_reset">Flaş modunu sıfırla</string>
+    <string name="a2_lamp_reset_done">Sıfırlama dizisi yeniden oynatıldı (06 01 → 05 00 → 0c 00 → 03 00)</string>
+    <string name="a2_lamp_hint">Parlaklık = 0x06 (0\'a çekince modelleme modundan otomatik çıkar), renk sıcaklığı = 0x07. Modelleme lambası sürekli yanarsa ksenon seri çekimi etkiler (ikinci kareden itibaren yalnızca LED kalır); çekimden önce 0\'a çekin. ⚠️ Flaş yalnızca LED çakıp ksenon çakmıyorsa «Flaş modunu sıfırla»ya dokunun.</string>
+    <string name="a2_lamp_close">Kapat</string>
+    <string name="a2_lamp_pwr_title">Flaş gücü (8 kademeli kalibrasyon)</string>
+    <string name="a2_lamp_pwr_slider">Güç kademesi</string>
+    <string name="a2_lamp_pwr_full">Tam güç 1/1</string>
+    <string name="a2_lamp_pwr_min">En düşük 1/128</string>
+    <string name="a2_lamp_pwr_restore">TTL\'yi geri yükle</string>
+    <string name="a2_lamp_pwr_hint">Kaydırıcıyla 1/1~1/128 arası 8 kademe seçin, bırakınca güç gönderilir ve sonraki karede kullanılır; Pro manuel ISO/deklanşör ile kalibrasyon örneği toplayın.</string>
+    <string name="a2_lamp_pwr_sent">Güç karesi gönderildi: %1$s</string>
+    <string name="a2_lamp_pwr_no_support">Mevcut flaş güç karesini desteklemiyor</string>
+    <string name="eng_waist">Bel seviyesi vizör (katlanır telefon sürprizi)</string>
+    <string name="eng_waist_hint">Kapalı = hiç tetiklenmez; otomatik = yalnızca katlanır telefon yarı açıkken görünür (düz telefonda görülmez); simülasyon = düz telefonda da yarı ekran olarak ayrılır, yalnızca hata ayıklama içindir</string>
+    <string name="eng_waist_off">Kapalı</string>
+    <string name="eng_waist_auto">Otomatik</string>
+    <string name="eng_waist_simulate">Simülasyon</string>
+    <string name="waist_level_label">WAIST LEVEL</string>
+    <string name="waist_level_engrave">RELIC CAM · WAIST FINDER</string>
+    <string name="waist_level_close">CLOSE</string>
+    <string name="waist_level_readout">EV 0 · OFF · 0/36</string>
+    <string name="waist_level_cd_shutter">Deklanşör</string>
+    <string name="waist_level_cd_rotate">Kare biçimini değiştir: otomatik / 1:1 6×6 orta format / 3:2 135 tam kare</string>
+    <string name="lcd_notice_waist">Bel seviyesi vizör · yarım ekran</string>
+    <string name="lcd_notice_waist_off">Bel seviyesi vizör · kapalı</string>
+
+    <!-- ===== 权限拒绝铭牌 ===== -->
+    <string name="perm_dlg_camera_title">Kamera izni gerekli</string>
+    <string name="perm_dlg_camera_body">Olmazsa vizör ve çekim çalışmaz. Lütfen Ayarlar → Uygulamalar → İzinler\'den etkinleştirin.</string>
+    <string name="perm_dlg_bt_title">Bluetooth izni gerekli</string>
+    <string name="perm_dlg_bt_body">Harici flaşlar bununla bağlanır. Ayarlardan açabilir veya dahili flaşı kullanabilirsiniz.</string>
+    <string name="perm_dlg_storage_title">Depolama izni gerekli</string>
+    <string name="perm_dlg_storage_body">Eski Android sürümleri negatifleri ve fotoğrafları kaydetmek için buna ihtiyaç duyar.</string>
+    <string name="perm_dlg_notif_title">Bildirim izni gerekli</string>
+    <string name="perm_dlg_notif_body">Geliştirme bitince haber verir. Ayarlardan açabilirsiniz.</string>
+    <string name="perm_dlg_go_settings">Ayarlara git</string>
+    <string name="perm_dlg_dismiss">Anladım</string>
+
+    <!-- 暗房编辑页：随机漏光（vc115） -->
+    <string name="edit_leak_label">Işık sızıntısı</string>
+    <string name="edit_leak_on">Açık</string>
+    <string name="edit_leak_off">Kapalı</string>
+    <string name="edit_hint_leak">Işık sızıntısı açık: her kayıtmada rastgele yeni bir etki üretilir (konum/renk/yoğunluk farklıdır), film gövdesindeki sızıntının belirsizliğini taklit eder</string>
+
+</resources>

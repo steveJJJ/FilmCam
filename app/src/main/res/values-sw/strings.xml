@@ -1,0 +1,635 @@
+<resources>
+    <string name="app_name">Relic Cam</string>
+
+    <!-- 关于页 -->
+    <string name="about_intro">Geuza simu yako iwe Contax T3.
+
+Kifaa cha kutazama kinaonyesha ulimwengu halisi wa macho; kila mara unapobonyeza shutter hupiga filamu ya picha 36; filamu ikimalizika huipeleka kwenye darkroom, na injini ya filamu hutengeneza kila picha kulingana na mapishi ya filamu hiyo.
+
+Kabla ya kutengeneza, hakuna anayejua ulichopiga — ndiyo furaha ya filamu.</string>
+    <string name="percent_fmt">%1$d%%</string>
+    <string name="about_self_title">RELIC CAM imesambazwa chini ya GNU GPL-3.0-or-later</string>
+    <string name="about_self_body">Mradi huu hutumia injini ya kuiga filamu ya GPL-3.0 SpektraLab, kwa hiyo pia husambazwa chini ya GPL-3.0-or-later: unaweza kutumia, kubadilisha na kusambaza tena kwa uhuru, mradi ufungue chanzo chako chini ya leseni hiyo hiyo na uhifadhi matangazo.
+Hifadhi ya chanzo bado haijawekwa wazi; kulingana na leseni, chanzo hutolewa unapoomba.</string>
+    <string name="about_paypal">Tipu kupitia PayPal</string>
+    <!-- PayPal 赞赏页；留空时不展示入口 -->
+    <string name="appreciate_paypal_url" translatable="false">https://paypal.me/Stevejjjjjj</string>
+    <!-- 微信赞赏码为纯图片展示，无链接可跳。此字段预留作未来扩展，当前留空、代码不引用。 -->
+    <string name="appreciate_wechat_url" translatable="false"></string>
+    <string name="about_feedback">Ripoti tatizo</string>
+    <string name="feedback_subject">Ripoti ya tatizo la RELIC CAM %1$s / kifaa %2$s %3$s / Android %4$s (API %5$d)</string>
+    <string name="feedback_body">Tatizo lililotokea:
+(maelezo mafupi, k.m. "kutengeneza kumesimama kwenye picha ya 12", "shutter haifanyi kazi", "kifaa cha kutazama kimepotoka")
+
+Hatua za kurudia tatizo:
+1.
+2.
+3.
+
+Matokeo yaliyotarajiwa:
+
+Ujumbe wa hitilafu (kama kugongwa au hitilafu, bandika stack yote; jina la exception ndilo muhimu zaidi):
+(k.m. IllegalStateException / Resources$NotFoundException / IOException /
+ OutOfMemoryError: Failed to allocate … free bytes … until OOM /
+ JNI weak global ref table overflow (0x1fff=8191 entries) n.k.)
+
+Kipande cha adb logcat (si lazima, kwenye kompyuta endesha adb logcat | findstr FILMCAM, bandika mistari husika):
+
+—— Taarifa zifuatazo zimetolewa kiotomatiki, tafadhali zihifadhi ——
+Toleo la App: %1$s (%2$d)
+Kifaa: %3$s %4$s
+Mfumo: Android %5$s (API %6$d)
+Skrini: %7$dx%8$d @%9$ddpi
+Kumbukumbu inayopatikana: %10$d MB / jumla %11$d MB
+</string>
+    <string name="feedback_email_missing">Barua pepe ya maoni bado haijasanidiwa</string>
+    <string name="feedback_no_mail_app">Hakuna programu ya barua pepe inayopatikana</string>
+    <!-- 接收问题反馈的邮箱；留空时点击会提示未配置 -->
+    <string name="app_feedback_email" translatable="false">837226902ah@gmail.com</string>
+    <!-- 留空则关于页不显示索取入口；填入邮箱后自动变成可点击的 mailto 链接 -->
+    <string name="app_source_email" translatable="false"></string>
+    <string name="about_oss_summary">RELIC CAM imejengwa juu ya kazi za miradi hii ya open source na waandishi wa vifaa — asante wote kwa kushirikiana kwa ukarimu.
+Kodi ya injini ya kutengeneza iko chini ya GPL-3.0-or-later; mapishi ya filamu/karata na rasilimali za injini ziko chini ya CC BY-SA 4.0; gusa ili kuona leseni na vyanzo maalum.</string>
+
+    <!-- 开源致谢：名称 | 作者/组织 | 许可证 | 链接 | 修改说明(可选) -->
+    <string-array name="oss_credits">
+        <item>SpektraLab for Android（Vulkan 后端适配、JNI、Android 原生引擎库）|SAINTTaiYi|GPL-3.0-or-later|https://github.com/SAINTTaiYi/SpektraLab-Android|本项目直接使用该移植提供的原生引擎库与工程结构，并按 App 需求做了裁剪与调整</item>
+        <item>SpektraLab 物理胶片 / 相纸模拟引擎（上游）|JamesQiu2005 及 SpektraLab 贡献者|GPL-3.0-or-later|https://github.com/JamesQiu2005/SpektraLab</item>
+        <item>spektrafilm 胶片模型、28 款实测配置与放大 LUT|Andrea Volpato|CC BY-SA 4.0|https://github.com/andreavolpato/spektrafilm|原素材已按本项目需求调整（ISO 适配与本地化命名），同样以 CC BY-SA 4.0 分发</item>
+        <item>SpektraFilm 引擎资源（profiles / LUT / 常量表）|SpektraLab · JamesQiu2005|CC BY-SA 4.0|https://creativecommons.org/licenses/by-sa/4.0/|资源包已按本项目需要裁剪（仅保留所用型号），同样以 CC BY-SA 4.0 分发</item>
+        <item>LibRaw RAW 解码库|LibRaw 贡献者|LGPL-2.1 / CDLL|https://github.com/LibRaw/LibRaw</item>
+        <item>libjpeg-turbo JPEG 编解码库|libjpeg-turbo 贡献者|BSD-3-Clause / IJG / Zlib|https://github.com/libjpeg-turbo/libjpeg-turbo</item>
+        <item>Little CMS 2 色彩管理引擎|Marti Maria Saguer|MIT|https://github.com/mm2/Little-CMS</item>
+        <item>zlib 数据压缩库|Jean-loup Gailly、Mark Adler|zlib License|https://github.com/madler/zlib</item>
+        <item>LLVM libc++ 运行时|LLVM Project|Apache-2.0 with LLVM exception|https://github.com/llvm/llvm-project</item>
+        <item>Android Jetpack（AndroidX）：Core / AppCompat / RecyclerView / ViewPager2 / ConstraintLayout / Lifecycle / ExifInterface|Google LLC|Apache-2.0|https://github.com/androidx/androidx</item>
+        <item>Material Components for Android|Google LLC|Apache-2.0|https://github.com/material-components/material-components-android</item>
+        <item>Kotlin / Kotlinx Coroutines|JetBrains|Apache-2.0|https://github.com/JetBrains/kotlin</item>
+        <item>Coil 图片加载库|Coil Contributors|Apache-2.0|https://github.com/coil-kt/coil</item>
+        <item>DSEG7 七段数码管字体|keshikan|SIL OFL 1.1|https://github.com/keshikan/DSEG</item>
+        <item>Imprint 印刷体与等宽字体|Google Fonts · Croscore(Red Hat) · Bitstream/DejaVu|SIL OFL 1.1|https://fonts.google.com/</item>
+        <item>stb 单文件库|Sean Barrett|MIT / Public Domain|https://github.com/nothings/stb</item>
+        <item>org.json|JSON.org|JSON License|https://github.com/stleary/JSON-java</item>
+        <item>JUnit 4|Eclipse Foundation|EPL-1.0|https://github.com/junit-team/junit4</item>
+    </string-array>
+
+    <!-- 成片信息面板 -->
+    <string name="info_group_shooting">Vigezo vya kupiga picha</string>
+    <string name="info_group_develop">Vigezo vya kutengeneza</string>
+    <string name="info_group_engine">Injini</string>
+    <string name="info_tap_hint">Gusa picha ili kuona taarifa za filamu</string>
+    <string name="info_no_exif">Picha hii haina taarifa za filamu</string>
+
+    <!-- 设置弹窗 -->
+    <string name="set_title">Mipangilio</string>
+    <string name="set_close">Funga</string>
+    <string name="set_body">Kifaa</string>
+    <string name="set_datestamp">Muhuri wa tarehe</string>
+    <string name="set_haptic">Nguvu ya mtetemo</string>
+    <string name="set_language">Lugha</string>
+    <string name="set_quality">Ubora wa kutengeneza</string>
+    <string name="set_dev">Vigezo vya kutengeneza</string>
+    <string name="set_about">Kuhusu RELIC CAM</string>
+    <string name="quality_full">Kamili</string>
+    <string name="quality_standard">Kawaida</string>
+    <string name="set_style">Mtindo wa pato</string>
+    <string name="style_print">Print</string>
+    <string name="style_frontier">Frontier scan</string>
+    <string name="style_noritsu">Noritsu scan</string>
+    <string name="set_color">Ukolezaji wa rangi</string>
+    <string name="set_raw">Filamu ya RAW</string>
+    <string name="set_flash">Usimamizi wa flash ya nje</string>
+    <string name="set_flash_none">Haijaunganishwa</string>
+    <string name="set_flash_multi">%1$d</string>
+    <string name="raw_unavailable">Haitumiki</string>
+    <string name="color_strength_standard">Kawaida</string>
+    <string name="color_strength_soft">Hafifu</string>
+    <string name="color_strength_original">Asili</string>
+    <string name="color_strength_custom">Maalum %1$d%%</string>
+    <string name="set_slow">Muda mrefu</string>
+    <string name="set_wb">Usawa wa rangi</string>
+    <string name="slow_off">Zima</string>
+    <string name="slow_natural">Asili</string>
+    <string name="slow_frequent">Mara kwa mara</string>
+    <string name="set_slow_unsupported">Kifaa hiki hakitumii mfiduo wa mikono, muda mrefu hauwezi kutumika</string>
+    <string name="lang_pick_title">Chagua lugha ya kifaa</string>
+    <string name="lang_pick_sub">Kiolesura na maelezo ya filamu hubadilika pamoja · hutumika mara unapogusa</string>
+    <string name="lang_system">Fuata mfumo</string>
+    <string name="lang_zh">Kichina Kilichorahisishwa</string>
+    <string name="lang_en">English</string>
+    <string name="common_on">Washa</string>
+    <string name="common_off">Zima</string>
+    <string name="body_black">Titani nyeusi</string>
+    <string name="body_titan">Titani fedha</string>
+    <string name="haptic_low">Chini</string>
+    <string name="haptic_mid">Kati</string>
+    <string name="haptic_strong">Nguvu</string>
+
+    <!-- 设置面板做成机身铭牌：标题下的一行小字 + 六项「名称 / 说明」列表 -->
+    <string name="set_subtitle">Mipangilio ya kifaa</string>
+    <string-array name="set_labels">
+        <item>@string/set_body</item>
+        <item>@string/set_haptic</item>
+        <item>@string/set_wb</item>
+        <item>@string/set_language</item>
+        <item>@string/set_quality</item>
+        <item>@string/set_color</item>
+        <item>@string/set_raw</item>
+        <item>@string/set_flash</item>
+        <item>@string/set_about</item>
+    </string-array>
+    <string-array name="set_hints">
+        <item>Kesi za titani nyeusi / fedha</item>
+        <item>Nguvu ya motor ya kusongesha filamu na vitufe</item>
+        <item>Kama kubadilisha kichujio cha kurekebisha rangi; hubaki baada ya kupiga pia; dirisha la juu linapoteleza linaonyesha halijoto ya rangi ya kisembo (≈K, si kipimo halisi)</item>
+        <item>Fuata mfumo / Kichina Kilichorahisishwa / English</item>
+        <item>Kamili = azimio asili, polepole; Kawaida ≈ megapikseli milioni 12, karibu mara 3 haraka</item>
+        <item>Ondoa safu ya rangi aliyoongeza ISP ya simu: Kawaida / Hafif / Asili, kwa JPG na picha zilizoagizwa tu, RAW haibadiliki; kidhibiti cha uhandisi kinaweza kurekebisha 0–100%</item>
+        <item>Hifadhi negatif ya RAW (DNG) wakati wa kupiga, kusafisha hupita ISP ya simu, maelezo na punje hufanana zaidi na filamu halisi; kisichoungwa mkono hurudi JPEG kiotomatiki, swichi sawa kwenye kidhibiti cha uhandisi</item>
+        <item>Tazama, nakili au futa flash ya nje iliyooanishwa; leta faili ya mtu mwingine, au jifunze kusakinisha flash mpya</item>
+        <item>Bamba la kifaa na leseni</item>
+    </string-array>
+
+    <!-- ===== 主页 MainActivity / 布局通用文案 ===== -->
+
+    <!-- 通用按钮 -->
+    <string name="main_ok">Sawa</string>
+    <string name="main_cancel">Ghairi</string>
+
+    <!-- 首次进入引导 -->
+    <string name="main_guide_start">Anza mwongozo</string>
+
+    <!-- v82 快速上手卡（段1，三屏翻页） -->
+    <string name="qs_title_1">Hii ni kamera ya filamu</string>
+    <string name="qs_body_1">Kama filamu halisi: kwanza weka filamu, piga picha, kisha uipeleke kwenye darkroom ili kutengenezwa.
+
+· PORTRA 400 tayari imewekwa, unaweza kupiga mara moja
+· Gusa ikoni ya filamu kwenye kona ya chini kushoto kubadilisha filamu — mitindo ya portrait, mandhari, nyeusi-na-nyeupe, na slide ni tofauti
+· Filamu moja hupiga picha 36</string>
+    <string name="qs_title_2">Baada ya kupiga, tengeneza kwenye darkroom</string>
+    <string name="qs_body_2">Usikimbilie galeri baada ya kupiga: negatif bado iko ndani ya filamu; kabla ya kutengeneza galeri iko tupu — si hitilafu.
+
+· Gusa DARKROOM kwenye kona ya chini kulia kuingia darkroom
+· Kwenye kadi isiyotengenezwa gusa «Tengeneza», picha zitaingia galeri kiotomatiki
+· Baada ya picha ya kwanza, kamera itaelekeza moja kwa moja kwenye mlango wa darkroom</string>
+    <string name="qs_title_3">Sasa tutakuongoza hatua kwa hatua</string>
+    <string name="qs_body_3">Fanya kwa mpangilio, utajifunza kutumia kamera hii:
+
+① Gusa ikoni ya filamu kuchagua filamu
+② Gusa bamba la kifaa kuingia Pro, telezesha ISO, sukuma shutter
+③ Gusa bamba tena kurudi kwenye modi ya otomatiki
+④ Gusa kifaa cha kutazama kuweka focali, telezesha juu/chini kurekebisha mfiduo
+⑤ Bonyeza shutter kupiga picha ya kwanza
+⑥ Nenda darkroom kutengeneza na kuona matokeo</string>
+    <string name="qs_next">Inayofuata</string>
+    <string name="about_spec_quickstart">Mwongozo wa haraka</string>
+    <string name="about_quickstart_action">Cheza tena</string>
+
+    <!-- 段2：机顶 LCD 实操引导（八步，做对自动前进，超时 15s 跳过）
+         点阵屏可用逻辑宽约 78dp，文案必须短（≤10字）才不会被自动缩到看不清 -->
+    <string name="guide_roll">Gusa ikoni ya filamu · chagua filamu</string>
+    <string name="guide_pro_enter">Gusa bamba la kifaa · ingia Pro</string>
+    <string name="guide_iso">Telezesha bamba kushoto/kulia · rekebisha ISO</string>
+    <string name="guide_shutter_speed">Sukuma kipimo kwenye dirisha · rekebisha shutter</string>
+    <string name="guide_pro_exit">Gusa bamba tena · rudi otomatiki</string>
+    <string name="guide_focus">Gusa kifaa cha kutazama · weka focali</string>
+    <string name="guide_ev">Telezesha juu/chini ndani ya kifremu · rekebisha mfiduo</string>
+    <string name="guide_shoot">Bonyeza shutter · piga picha ya kwanza</string>
+    <!-- 高亮框上的步骤胶囊：极短，跟 LCD 长句分工（框说点哪，屏说做什么） -->
+    <string name="guide_tag_roll">Chagua filamu</string>
+    <string name="guide_tag_pro_enter">Ingia Pro</string>
+    <string name="guide_tag_iso">Rekebisha ISO</string>
+    <string name="guide_tag_shutter">Rekebisha shutter</string>
+    <string name="guide_tag_pro_exit">Rudi otomatiki</string>
+    <string name="guide_tag_focus">Weka focali</string>
+    <string name="guide_tag_ev">Rekebisha mfiduo</string>
+    <string name="guide_tag_shoot">Piga picha ya kwanza</string>
+    <!-- 段3：首张落卷后带去暗房冲洗（LCD 常驻 + 框暗房字牌 + 暗房页接力提示） -->
+    <string name="guide_darkroom">Gusa darkroom · tengeneza filamu hii</string>
+    <string name="guide_tag_darkroom">Nenda darkroom</string>
+
+    <!-- v82 段3：首卷护栏 -->
+    <string name="guide_first_frame">Picha 1/36 · maliza filamu uipeleke darkroom</string>
+    <string name="guide_third_frame">12/36 zimepiga · unaweza kwenda darkroom, picha huonekana baada ya kutengeneza</string>
+    <string name="lcd_notice_first_dev_done">Filamu ya kwanza imetengenezwa · picha %1$d zilitoka</string>
+
+    <!-- 胶卷拍完：引导去暗房 -->
+    <string name="main_roll_finished_title">Filamu imemalizika</string>
+    <string name="main_roll_finished_body">Picha 36 za filamu hii zimepiga, nenda darkroom kuzitengeneza</string>
+    <string name="main_roll_finished_develop">Nenda kutengeneza</string>
+    <string name="main_roll_finished_later">Baadaye</string>
+    <string name="main_roll_finished_code">FILAMU IMEJAA</string>
+
+    <!-- 冲洗参数弹窗 -->
+    <string name="main_dev_reset">Rudisha default ya filamu hii</string>
+    <string name="main_dev_paper_auto">Otomatiki (kulingana na default ya filamu)</string>
+    <string name="main_dev_slide_no_paper">— (slide hutengenezwa moja kwa moja, hakuna karata)</string>
+
+    <!-- 胶卷 / 相纸选择弹窗 -->
+    <string name="main_pick_film_title">Chagua filamu</string>
+    <string name="main_pick_paper_title">Chagua karata ya picha</string>
+
+    <!-- 白平衡预设（闪光开启时，预览上左右拖动切换） -->
+    <string name="main_wb_incandescent">Taa ya incandescent</string>
+    <string name="main_wb_fluorescent">Fluorescent</string>
+    <string name="main_wb_daylight">Mchana</string>
+    <string name="main_wb_cloudy">Mawingu</string>
+    <string name="main_wb_shade">Kivuli</string>
+    <string name="main_wb_twilight">Jioni</string>
+
+    <!-- Toast 提示 -->
+    <string name="main_toast_develop_first">Tafadhali tengeneza filamu ya sasa kwanza</string>
+    <string name="main_toast_no_roll_to_rewind">Hakuna filamu ya kurudisha nyuma</string>
+    <string name="main_toast_settings_failed">Mipangilio imeshindikana: %1$s</string>
+    <string name="main_toast_permission_required">Ruhusa ya kamera/Bluetooth inahitajika</string>
+    <string name="main_toast_save_failed">Kuhifadhi kumeshindikana: %1$s</string>
+    <string name="main_toast_capture_error">Hitilafu ya kupiga picha: %1$s</string>
+    <string name="main_toast_capture_timeout">Muda wa kupiga picha umeisha</string>
+    <string name="main_toast_preview_map_test">Jaribio la ramani ya onyesho: %1$d</string>
+
+    <!-- 闪光 / ISO / 快门状态文字 -->
+    <string name="main_flash_off">Flash: imezimwa</string>
+    <string name="main_flash_internal">Flash: ya ndani</string>
+    <string name="main_flash_external">Flash: ya nje</string>
+    <!-- 氙气灯回电提示：闪光后电容需要数秒充满，期间再拍会偏弱 -->
+    <string name="main_flash_recharging">Inachajiwa upya</string>
+    <!-- 外闪档黑片侦测（11-22）：灯没电/失联拍出黑片时 LCD 提示，照常落卷由用户决定删留 -->
+    <string name="main_flash_miss_notice">Flash haikuwaka · angalia betri</string>
+    <string name="main_external_status">Flash ya nje: %1$s</string>
+    <string name="main_flash_pair_needed">Flash ya nje bado haijaunganishwa, kuanzisha uoanishaji</string>
+    <string name="main_flash_pair_cancel">Uoanishaji haukukamilika, flash imerudishwa kwenye kuzimwa</string>
+    <string name="main_external_on">Ya nje: imewashwa</string>
+    <string name="main_external_off">Ya nje: imezimwa</string>
+    <string name="main_pro_label">Pro</string>
+    <string name="main_iso_auto">ISO otomatiki</string>
+    <string name="main_iso_value">ISO %1$d</string>
+    <string name="main_shutter_auto">Shutter otomatiki</string>
+    <!-- 左下胶卷信息（隐藏控件）：胶卷名 / 类型 / 剩余张数 -->
+    <string name="main_film_info">%1$s
+NEGATIFU YA RANGI
+ISO500 · zimesalia %2$d</string>
+
+    <!-- ===== 布局：无障碍描述 ===== -->
+    <string name="main_cd_flash">Flash</string>
+    <string name="main_cd_settings">Mipangilio</string>
+    <string name="main_cd_film_current">Filamu ya sasa</string>
+    <string name="main_cd_film_advancing">Filamu inasongeshwa</string>
+    <string name="main_cd_film_icon">Ikoni ya filamu</string>
+    <string name="main_darkroom">Darkroom</string>
+    <string name="gallery_import">Ingiza picha kwa kutengeneza</string>
+    <string name="gallery_calib_list">Sampuli za kalibra</string>
+    <string name="calib_list_title">Sampuli za kalibra ya flash ya nje</string>
+    <string name="calib_list_hint">Hurekodiwa mara baada ya kupiga, bila kutengeneza. Kila mstari ni picha kutoka kwa kiwango cha flash ya nje: nguvu / ISO / shutter / umbali / mwangaza. Weka alama «nzuri» au «mbaya» kwenye mstari huo; unapofupisha TTL, chuja kulingana na alama.</string>
+    <string name="calib_list_empty">Bado hakuna sampuli za kalibra ya flash ya nje. Badilisha kwenye kiwango cha «Flash ya nje» (inashauriwa pia kuingia modi ya Pro) upige picha, kisha urudi hapa — bila kutengeneza.</string>
+    <string name="calib_list_no_ext">Kuna picha kwenye filamu, lakini hakuna hata moja iliyopigwa kwenye kiwango cha «Flash ya nje» (kalibra hurekodiwa tu kwenye kiwango cha EXT). Weka kiwango cha flash ya kifaa kwenye EXT, unganisha A2 upige picha nyingine.</string>
+    <string name="calib_list_count">Sampuli %1$d</string>
+    <string name="calib_mark_none">Haiija alama</string>
+    <string name="calib_row_good">✓ nzuri</string>
+    <string name="calib_row_bad">✗ mbaya</string>
+    <string name="calib_row_clear">Futa</string>
+    <string name="calib_frame_raw">Negatifu isiyotengenezwa</string>
+    <string name="calib_frame_developed">Picha iliyotengenezwa</string>
+    <string name="eng_calib_scope">Wigo wa kurekodi kalibra</string>
+    <string name="eng_calib_scope_hint">Sampuli za kalibra (maktaba ya sampuli / alama nzuri-mbaya) kwa chaguo-msingi hurekodiwa tu kwenye kiwango cha «flash ya nje»; ukibadilisha kwenye picha zote, kila picha hutuma kitambulisho cha sampuli (nguvu/umbali bado ni vya flash tu).</string>
+    <string name="calib_scope_ext">Kiwango cha flash ya nje tu</string>
+    <string name="calib_scope_all">Picha zote</string>
+    <string name="gallery_import_pick_film">Filamu gani iwekwe?</string>
+    <string name="gallery_import_too_many">Filamu moja inachukua picha 36 kwa kiwango cha juu, zilizochukuliwa ni 36 za kwanza</string>
+    <string name="gallery_import_busy">Bado kuna filamu isiyotengenezwa, itengeneze kwanza</string>
+    <string name="gallery_import_none">Picha hizi hazikusomwa</string>
+    <string name="gallery_import_failed">Kuingiza kumeshindikana: %1$s</string>
+
+    <!-- ===== 布局：胶卷选择底部弹层 ===== -->
+    <string name="main_sort_hint">Bonyeza kwa muda mrefu ili kupanga kwa kuvuta</string>
+
+    <!-- ===== 布局：冲洗参数面板 ===== -->
+    <string name="main_dev_roll_row">Filamu</string>
+    <string name="main_dev_group_develop">Kutengeneza · DEVELOP</string>
+    <string name="main_dev_grain">Nguvu ya grain</string>
+    <string name="main_dev_halation">Nguvu ya halation</string>
+    <string name="main_dev_glare">Nguvu ya glare</string>
+    <string name="main_dev_group_print">Kukuza · PRINT</string>
+    <string name="main_dev_enlarger_exposure">Fidia ya mfiduo (kwa picha tu)</string>
+    <string name="main_dev_paper_row">Chagua karata ya picha</string>
+    <string name="main_dev_paper_hint">Otomatiki = mchanganyiko wa karata unaopendekezwa na chapa ya filamu (k.m. Kodak negative → Portra Endura, filamu ya sinema → Kodak 2383); gusa mstari wa juu kubadilisha mwenyewe</string>
+
+    <!-- ===== 布局：工程师模式 ===== -->
+    <string name="main_debug_softfocus_prob">Uwezekano wa kuiga kutoweka focali (0% = kuzimwa)</string>
+    <string name="main_debug_note">Chaguo hizi ni za ukuzaji; matumizi ya kawaida hayahitaji kuzibadilisha.</string>
+
+    <!-- ===== 布局：关于页 ===== -->
+    <string name="main_about_title">Kuhusu</string>
+    <string name="main_about_subtitle">CONTAX T3 · kamera ya dijitali ya filamu</string>
+    <string name="main_about_tip_title">Mnunulie msanii kahawa</string>
+    <string name="main_about_tip_body">Asante kwa kusaidia ukuzaji huru — skan au tuma PayPal hapa chini</string>
+    <string name="main_cd_tip_code">Kodi ya tipu</string>
+    <string name="main_cd_paypal">Tipu kupitia PayPal</string>
+    <string name="main_about_oss">Shukrani za open source</string>
+
+    <!-- ===== 布局：暗房显影页 ===== -->
+    <string name="main_dev_screen_title">Kutengeneza kwenye darkroom</string>
+    <string name="main_dev_shake_hint">Tikisa simu kuharakisha kutengeneza</string>
+    <string name="main_dev_background">Kutengeneza chinichini</string>
+
+    <!-- ===== 布局：相册页 ===== -->
+    <string name="main_undeveloped_rolls">Filamu zisizotengenezwa</string>
+    <string name="main_no_photos">Hakuna picha</string>
+    <string name="gallery_empty_title">Bado hakuna picha zilizotengenezwa</string>
+    <string name="gallery_empty_hint">Negatifu bado iko kwenye kamera. Maliza filamu, irudishe nyuma, uipeleke darkroom kutengenezwa; picha zitaonekana hapa.</string>
+    <string name="gallery_undeveloped_hint">Kuna filamu inayosubiri kutengenezwa · iguse kuitengeneza</string>
+
+    <!-- ===== 布局：成片查看 ===== -->
+    <string name="main_shoot_same">Piga mtindo huu</string>
+    <string name="viewer_share">Shiriki</string>
+    <!-- 外闪手动标定样本的事后标记（11-22） -->
+    <string name="viewer_calib_title">Sampuli ya kalibra ya flash ya nje</string>
+    <string name="viewer_calib_mark_good">Weka alama kama sampuli nzuri</string>
+    <string name="viewer_calib_mark_bad">Weka alama kama sampuli mbaya</string>
+    <string name="viewer_calib_mark_clear">Futa alama</string>
+    <string name="viewer_calib_none">Picha hii si sampuli ya kalibra ya flash ya nje</string>
+
+    <!-- ===== 关于页铭牌：规格表 ===== -->
+    <string name="about_spec_model">MFANO MODEL</string>
+    <string name="about_spec_model_value" translatable="false">RELIC CAM</string>
+    <string name="about_spec_lens">LENS LENS</string>
+    <string name="about_spec_lens_value" translatable="false">35mm f/2.8</string>
+    <string name="about_spec_film">FILAMU FILM</string>
+    <string name="about_spec_film_value" translatable="false">36 EXP</string>
+    <string name="about_spec_engine">INJINI ENGINE</string>
+    <string name="about_spec_engine_value" translatable="false">SpektraLab</string>
+    <string name="about_spec_version">TOLEO VER</string>
+    <string name="about_support">SUPPORT SUPPORT</string>
+    <string name="about_credits">SHUKRANI CREDITS</string>
+
+    <!-- ===== 内购：工程模式 Pro ===== -->
+    <string name="about_spec_pro">MODI YA PRO PRO</string>
+    <string name="pro_state_locked">Haijafunguliwa</string>
+    <string name="pro_state_unlocked" translatable="false">PRO</string>
+    <string name="pro_price_loading">Inapatikana…</string>
+    <string name="pro_buy">Fungua %1$s</string>
+    <string name="pro_dialog_title">Modi ya uhandisi (Pro)</string>
+    <string name="pro_dialog_body">Modi ya uhandisi ni paneli ya wataalamu kwa wapenda sanaa: unaweza kurekebisha mwenyewe mfiduo wa kuingia, mfiduo wa kukuza, na vigezo vya emulsion na tabaka la print, ili kila filamu itoke kulingana na ladha yako.
+
+Ni ununuzi wa mara moja, si usajili — ukishanunua hutumika milele; baada ya kufunga tena au kubadilisha simu, huguswa mara moja kurejesha, bila malipo tena.
+
+Relic Cam yenyewe haina ruhusa ya mtandao; ununuzi unafanywa na duka ulilofunga programu hii, na picha zako haziwezi kutoka kwenye simu hii.</string>
+    <string name="pro_dialog_buy">Nunua ili kufungua</string>
+    <string name="pro_dialog_later">Baadaye</string>
+    <string name="pro_unlock_ok">Modi ya uhandisi imefunguliwa, asante</string>
+    <string name="pro_unavailable">Ununuzi hauwezi kukamilika kwa sasa, tafadhali jaribu tena baadaye</string>
+    <string name="pro_not_ready">Bei inapatikana, tafadhali gusa tena</string>
+
+    <!-- ===== 关于页（AboutActivity 代码内文案） ===== -->
+    <string name="about_tap_more">%1$s · gusa mara %2$d tena</string>
+    <string name="about_no_browser">Hakuna kivinjari kinachopatikana</string>
+    <string name="about_feedback_email_channel">Tuma maoni kwa barua pepe</string>
+    <string name="about_feedback_wechat_channel">Jiunge na kikundi cha WeChat kutoa maoni</string>
+    <!-- v81 反馈弹窗：机身铭牌风格（副题 / 副蚀刻说明 / 两行 hint / 底部备注） -->
+    <string name="about_feedback_subtitle">Njia ya maoni</string>
+    <string name="about_feedback_hint">Chagua njia ya kutuletea tatizo lako</string>
+    <string name="about_feedback_mail_hint">Toleo, kifaa na ripoti ya uchunguzi huambatishwa kiotomatiki</string>
+    <string name="about_feedback_wechat_hint">Nakili kitambulisho cha WeChat LazyRofin, jiunge na kikundi ukieleze</string>
+    <string name="about_feedback_note">Barua pepe hutumwa na programu ya barua pepe ya mfumo, ripoti ya uchunguzi iko kwenye maandishi, unaweza kuifuta</string>
+    <string name="feedback_diag_header">—— Ripoti ya uchunguzi wa kifaa (imeliyotolewa kiotomatiki, imeambatishwa kwenye barua hii; unaweza kuifuta) ——</string>
+    <string name="feedback_diag_unavailable">(Ripoti ya uchunguzi wa kifaa haipatikani kwa sasa, tafadhali eleza aina ya kifaa na toleo la mfumo kwenye maoni yako)</string>
+    <string name="about_spec_update">SASISHA UPDATE</string>
+    <string name="about_update_action">Gusa kukagua</string>
+    <string name="update_checking">Inakagua sasisho…</string>
+    <string name="update_no_update">Toleo la sasa ndilo la hivi karibuni</string>
+    <string name="update_available">Toleo jipya limepatikana, linaloadhiriwa</string>
+    <string name="update_open_page">Ukurasa wa kupakua umefunguliwa</string>
+    <string name="update_no_browser">Hakuna kivinjari au duka la programu</string>
+    <string name="update_flow_failed">Usasishaji ndani ya programu hauku-start, ukurasa wa kupakua umefunguliwa badala yake</string>
+    <string name="update_downloaded">Toleo jipya limepakuliwa, anza upya programu kukamilisha usakinishaji</string>
+    <string name="update_restart">Anza upya sasa</string>
+    <string name="update_later">Baadaye</string>
+    <string name="about_wechat_id_label">Kitambulisho cha WeChat</string>
+    <string name="about_wechat_copied">Kitambulisho cha WeChat %1$s kimenakiliwa, tafuta kwenye WeChat kujiunga na kikundi</string>
+    <string name="about_source_request">Ombi la chanzo: %1$s</string>
+    <string name="about_source_subject">Ombi la chanzo la RELIC CAM</string>
+    <string name="about_gpl_full">Maandishi kamili ya GNU GPL-3.0</string>
+    <string name="hidden_title">Modi ya uhandisi</string>
+    <string name="eng_mode_title">Modi ya uhandisi</string>
+    <string name="eng_mode_on_toast">Modi ya uhandisi imewashwa: gusa mara moja namba ya toleo kwenye ukurasa wa kuhusu</string>
+    <string name="eng_mode_off_toast">Modi ya uhandisi imezimwa, ili kuiwasha tena gusa namba ya toleo mara 10 kwenye ukurasa wa kuhusu</string>
+    <string name="eng_slow_hint">Katika mwanga mdogo piga kwa kasi ya shutter ya filamu, mtikisiko huo ndo hisia ya filamu</string>
+    <string name="eng_slow_mode">Kiwango</string>
+    <string name="eng_lens_blur">Ulaini wa lens</string>
+    <string name="eng_lens_hint">Ulaini wa Sonnar kwenye negatifu (sifa ya kifaa, haibadiliki na filamu)</string>
+    <string name="eng_lens_note">0 = kuzimwa (dijitali mkali kabisa) · 4 chaguo-msingi (maelezo yahifadhiwa) · 8 kidogo · 12 mwonekano wa f/5.6-8 · 20 unaoonekana · 35 kama krimu. Mabadiliko hutumika kwenye kutengeneza kunakofuata</string>
+    <string name="eng_jpeg_norm">Marekebisho ya kuingia kwa JPEG</string>
+    <string name="eng_jpeg_norm_hint">Ondoa safu ya rangi iliyoongezwa na ISP ya simu (JPG / iliyoagizwa tu)</string>
+    <string name="eng_jpeg_norm_note">Chaguo-msingi 70% (v73: baada ya maoni ya mtumiaji JPG bado ilikuwa mkolezaji, ilipandishwa kulingana na majaribio ya kifaa halisi ya 11-08; kiwango cha juu pia kilipandishwa kutoka 35% hadi 45%) · 0 = kuzimwa (sawa na toleo la zamani pikseli kwa pikseli) · 100% itakuwa hafifu na mkali. Viwango vitatu vya «Ukolezaji wa rangi» kwenye paneli ya kifaa vinashiriki kiwango hiki kimoja na slider; paneli huonyesha Kawaida / Hafifu / Asili; ukivuta katikati huonyesha «Maalum». Filamu yote ni sawa: takwimu za picha ya kwanza huweka msingi mmoja, picha 36 zote hushiriki, rangi haitetereki; picha hafifu, za usiku na zinazokaribia rangi moja hupunguza marekebisho kiotomatiki au kuyazima. Haitambui aina ya kifaa: hupima tu kiasi ISP ilivyobadilisha kuingia, simu tofauti hupata nguvu tofauti. Hufanya kazi kwenye JPG na picha zilizoagizwa tu, RAW haitikiswi, wala vigezo vya filamu na print. Mabadiliko hutumika kwenye kutengeneza kunakofuata</string>
+    <string name="eng_jpeg_norm_off">Zima</string>
+    <string name="eng_raw_negative">Negatifu ya RAW</string>
+    <string name="eng_raw_hint">Shutter huhifadhi RAW pia (Bayer biti 16, hupita tone mapping ya ISP/white balance otomatiki/mchanganyiko wa picha nyingi), DNG huhifadhiwa kama negatifu kwenye folda ya faragha (karibu 25–40MB/picha), kutengeneza hutumia kikao cha RAW. Kikishindikana hurudi kwenye njia ya JPEG kiotomatiki, picha haipotei</string>
+    <string name="eng_raw_unavailable">Negatifu ya RAW (kifaa hiki hakitumii)</string>
+    <string name="eng_cc">Marekebisho madogo ya rangi</string>
+    <string name="eng_cc_hint">Rangi ya ngozi ina njano, haina weupe wa kutosha — irekebishe kwa kichujio cha kukuza (kiwango cha print tu)</string>
+    <string name="eng_cc_y">Joto/baridi</string>
+    <string name="eng_cc_y_warm">Joto · njano</string>
+    <string name="eng_cc_y_cold">Baridi · nyeupe</string>
+    <string name="eng_cc_m">Kijani ↔ Magenta</string>
+    <string name="eng_cc_m_magenta">Magenta</string>
+    <string name="eng_cc_m_green">Kijani</string>
+    <string name="eng_cc_scale">Nguvu ya kichujio</string>
+    <string name="eng_cc_note">Ikiwa rangi ya ngozi ina njano: vuta joto/baridi kwenye «baridi · nyeupe»; ikiwa bado ina njano ongeza magenta kidogo. Vichujio vyote viwili ni dhaifu (hata ukivuta hadi mwisho husogeza tu hatua moja au mbili za rangi), ili kuona mabadiliko ongeza nguvu ya kichujio. Chaguo-msingi 0/0 = hakuna marekebisho (hakuna kitufe cha kichujio kinachotumwa); unapovuta slider hutumika mara moja. Huathiri tu pato la print (kiwango cha skan cha duka huhifadhi marekebisho yake), haibadiliki na filamu, mabadiliko hutumika kwenye kutengeneza kunakofuata</string>
+    <string name="eng_cc_off">Zima</string>
+    <string name="eng_style_hint">Mashine ya kukuza huchapisha karata ya picha, au duka huchanganua negatifu</string>
+    <string name="eng_dev_hint">Grain · halation · glare · fidia ya mfiduo · karata (huhifadhiwa kwa kila filamu)</string>
+    <string name="hidden_slow_trigger">Mfumo wa kusababisha muda mrefu</string>
+    <string name="hidden_slow_prob">Kwa uwezekano tu: eneo lile lile wakati mwingine linachafuka, wakati mwingine halichafuki</string>
+    <string name="hidden_slow_real">Kwa uhalisi tu: mwanga mdogo husababisha muda mrefu bila bahati nasibu</string>
+    <string name="hidden_slow_mix">Uhalisi + bahati nasibu kidogo: muda mrefu hutokea, wakati mwingine hatua nyingine zaidi</string>
+    <string name="hidden_slow_note">Zote tatu zinahitaji «Muda mrefu» kwenye ukurasa huu kuwekwa Asili au Mara kwa mara; hazisababishwi mchana au chini ya flash.</string>
+    <string name="hidden_save">Hifadhi</string>
+    <string name="hidden_saved">Imehifadhiwa</string>
+    <string name="hidden_diag_title">Uchunguzi wa muda wa kutengeneza DEVELOP TIMING</string>
+    <string name="hidden_diag_none">Bado hakuna rekodi ya kutengeneza</string>
+    <string name="hidden_diag_copied">Taarifa ya uchunguzi imenakiliwa</string>
+
+    <!-- 崩溃日志：native 层崩下来是整进程闪退，logcat 常常抓不到，只能落盘看 -->
+    <string name="hidden_crash_title">Rekodi ya kuanguka CRASH LOG</string>
+    <string name="hidden_crash_none">Bado hakuna rekodi ya kuanguka</string>
+    <string name="hidden_crash_copy">Nakili</string>
+    <string name="hidden_crash_clear">Futa</string>
+    <string name="hidden_crash_cleared">Rekodi ya kuanguka imefutwa</string>
+
+    <!-- 11-21 换卷列表：当前装机卷的琥珀刻字 -->
+    <string name="film_current_badge">Imewekwa</string>
+    <!-- 外闪自学习配对向导（vc86 第三层） -->
+    <string name="flash_pair_title">Uoanishaji wa flash ya nje</string>
+    <string name="flash_pair_subtitle">Uoanishaji wa kujifunza · FLASH PAIRING</string>
+    <string name="flash_pair_scan_hint">Inachanganua vifaa vya BLE vilivyokaribu… Taa zilizooanishwa na mfumo huonekana juu, iguse moja kwa moja. Mfumo ukiomba uoanishaji, gusa «Oanisha».</string>
+    <string name="flash_pair_unnamed">Kifaa kisicho na jina</string>
+    <string name="flash_pair_bonded_tag">Imeoanishwa</string>
+    <string name="flash_pair_step1">Hatua ya 1 · chagua flash</string>
+    <string name="flash_pair_step2">Hatua ya 2 · chagua kituo cha amri</string>
+    <string name="flash_pair_step3">Hatua ya 3 · tafuta amri ya kusababisha</string>
+    <string name="flash_pair_rescan">Changanua tena</string>
+    <string name="flash_pair_trial_hint">Gusa kila amri inayogombea moja baada ya nyingine, tuma moja uangalie taa. Ikiwaka gusa kitufe cha kijani hapa chini kuhifadhi. (Msaidizi hubadilisha taa tu, hauathiri kamera)</string>
+    <string name="flash_pair_manual_hint">Ingiza amri mwenyewe (hex)</string>
+    <string name="flash_pair_send">Jaribu</string>
+    <string name="flash_pair_confirm">Taa imewaka, hifadhi uoanishaji</string>
+    <string name="flash_pair_none">Hakuna iliyowaka, nenda kituo kingine</string>
+    <string name="flash_pair_test_again">Baada ya kuhifadhi jaribu tena</string>
+    <string name="flash_pair_finish">Imekamilika</string>
+    <string name="flash_pair_connected">Imeunganishwa, inasoma vituo vya amri…</string>
+    <string name="flash_pair_disconnected">Muunganisho umekatika</string>
+    <string name="flash_pair_chars_found">Vituo %1$d vinavyoweza kuandikwa vimepatikana</string>
+    <string name="flash_pair_no_write_char">Taa hii hailanui kituo cha kuandikwa, haiwezi kujifunza</string>
+    <string name="flash_pair_write_fail">Amri %1$s haikuandikwa</string>
+    <string name="flash_pair_connecting">Inaunganisha kwenye %1$s…</string>
+    <string name="flash_pair_sent_mark">Imejaribiwa</string>
+    <string name="flash_pair_try_next">Rudi kwenye orodha ya vituo, ujaribu kingine</string>
+    <string name="flash_pair_bad_hex">Muundo wa amri si sahihi: lazima iwe tarakimu 2, 4 au 6 za hexadecimal, k.m. 05 00</string>
+    <string name="flash_pair_save_fail">Kuhifadhi faili kumeshindikana</string>
+    <string name="flash_pair_saved">Imehifadhiwa: %1$s
+Amri ya kusababisha %2$s
+Wakati wa kupiga picha taa hii itatumika kiotomatiki</string>
+    <string name="flash_pair_saved_title">Taa zilizooanishwa</string>
+    <string name="flash_pair_saved_empty">Bado hakuna taa zilizooanishwa. Unapobadilisha kwenye kiwango cha flash ya nje, ukurasa huu hufunguka kiotomatiki.</string>
+    <string name="flash_pair_delete">Futa</string>
+    <string name="flash_pair_page1">Ukurasa wa 1 · tambua taa</string>
+    <string name="flash_pair_page2">Ukurasa wa 2 · kituo cha amri</string>
+    <string name="flash_pair_page3">Ukurasa wa 3 · jaribu kuwaka</string>
+    <string name="flash_pair_page4">Ukurasa wa 4 · imekamilika</string>
+    <string name="flash_pair_group_paired">Imeoanishwa na mfumo · Wagombea wa taa</string>
+    <string name="flash_pair_group_nearby">Matangazo ya BLE yaliyokaribu</string>
+    <string name="flash_pair_group_other">Vifaa vingine vilivyooanishwa</string>
+    <string name="flash_pair_hint_nobond">Taa zilizo na kitufe cha shutter huingizwa na mfumo kama HID na kuunganishwa; zikiunganishwa huacha kutangaza. Usifute uoanishaji kwenye Bluetooth ya mfumo — ukifuta hurudi yenyewe.</string>
+    <string name="flash_pair_hint_dialog">Android ikiomba uoanishaji, gusa «Oanisha».</string>
+    <string name="flash_pair_hint_near">Taa inaweza isitangaze jina: angalia nguvu ya ishara, tarakimu za mwisho za MAC na msimbo mfupi wa huduma; kuileta karibu na simu hurahisisha kuitambua.</string>
+    <string name="flash_pair_manual_mac_hint">Ingiza MAC mwenyewe, k.m. DA:BA:CD:E2:BE:B0</string>
+    <string name="flash_pair_manual_mac_btn">Unganisha kwa MAC</string>
+    <string name="flash_pair_bad_mac">Muundo wa MAC si sahihi</string>
+    <string name="flash_pair_back">← Hatua iliyotangulia</string>
+    <string name="flash_pair_exit">Toka</string>
+    <string name="flash_pair_primary_rescan">Changanua tena</string>
+    <string name="flash_pair_primary_relight">Chagua taa tena</string>
+    <string name="flash_pair_primary_confirm">Taa imewaka · hifadhi uoanishaji</string>
+    <string name="flash_pair_primary_finish">Imekamilika · rudi kwenye kifaa cha kutazama</string>
+    <string name="flash_pair_status_scan">SCANNING</string>
+    <string name="flash_pair_status_connecting">CONNECTING</string>
+    <string name="flash_pair_status_connected">CONNECTED</string>
+    <string name="flash_pair_status_trial">TRIAL</string>
+    <string name="flash_pair_status_paired">PAIRED</string>
+    <string name="flash_pair_paired_title">Imeoanishwa</string>
+    <string name="flash_pair_next_hint">Unapobadilisha kwenye kiwango cha flash ya nje wakati ujao, taa hii ndiyo itakayounganishwa</string>
+    <string name="flash_pair_no_candidate">Hakuna kifaa kilichooanishwa chenye sifa za taa kilichopatikana; angalia eneo la matangazo hapa chini au ingiza MAC mwenyewe</string>
+    <string name="flash_pair_disconnect_hint">Muunganisho umekatika, rudi kwenye ukurasa wa 1 kuchagua taa</string>
+    <string name="flash_pair_recommended">Inapendekezwa · transparent</string>
+    <string name="flash_pair_config_char">Aina ya usanidi</string>
+    <string name="flash_pair_char_hint">Vituo vinavyopendekezwa vimewekwa juu; sifa za usanidi haziwashi taa, usizichague.</string>
+    <string name="flash_pair_write_busy">Amri iliyotangulia bado inasubiri jibu, subira kidogo kabla ya kugusa tena</string>
+    <string name="flash_pair_reconnecting">Kituo hakijibu · inaunganisha tena</string>
+    <string name="flash_pair_reconnected">Imeunganishwa tena · tafadhali jaribu tena</string>
+    <string name="flash_pair_write_rejected">Kifaa kimekataa amri hii</string>
+    <string name="flash_pair_trial_channel">Kituo cha sasa %1$s</string>
+    <string name="flash_pair_advanced">Kina · zilizooanishwa zingine / MAC mwenyewe   ▾</string>
+    <string name="flash_pair_advanced_open">Kina · zilizooanishwa zingine / MAC mwenyewe   ▴</string>
+    <string name="flash_pair_no_candidate_hint">Hakuna mgombea wa taa: ① washa taa ② subira mfumo ukamilishe uoanishaji ③ gusa «Changanua tena» chini kufanya upya orodha iliyooanishwa.</string>
+    <string name="flash_pair_not_recommended">Zifuatazo ni sifa za usanidi, haziwashi taa</string>
+    <string name="flash_pair_frame_untested">Haijajaribiwa · %1$d</string>
+    <string name="flash_pair_frame_tried">Imejaribiwa · %1$d   %2$s</string>
+    <string name="flash_pair_expand">Panua</string>
+    <string name="flash_pair_collapse">Kunja</string>
+    <string name="flash_pair_hit">Imewaka</string>
+    <string name="flash_pair_hit_mark">✓ Imegonga</string>
+    <string name="flash_pair_hit_first">Gusa mstari huu kwanza kujaribu, taa ikiwaka gusa «Imewaka»</string>
+    <string name="flash_pair_primary_confirm_with">Hifadhi hii · %1$s</string>
+    <string name="flash_pair_frame_disabled_hint">Kitufe kikuu hakijawashwa: gusa mstari kwanza, taa ikiwaka gusa «Imewaka»</string>
+    <!-- 神牛 A2 专用快速试闪：通用候选帧撞不上 1000,Test，识别到 A2 才显示 -->
+    <string name="flash_pair_a2_quick">Godox A2 jaribu haraka · moto mbili kiotomatiki</string>
+    <string name="flash_pair_a2_hint">A2 imetambuliwa: gusa kitufe cha haraka, kitarejesha modi ya flash na kutuma kiframe iliyothibitishwa mara mbili. Xenon ikiwaka gusa «Hifadhi uoanishaji» chini.</string>
+    <string name="flash_pair_a2_reset">A2 · rejesha modi ya flash</string>
+    <string name="flash_pair_a2_fire1">A2 · jaribu 1/2 (ya kwanza inaweza kuliwa na taa)</string>
+    <string name="flash_pair_a2_fire2">A2 · jaribu 2/2 · angalia taa</string>
+    <string name="flash_pair_a2_done">A2 · imetumwa mara mbili, xenon ikiwaka gusa «Hifadhi uoanishaji» chini</string>
+    <string name="flash_pair_a2_no_cmd">A2 · FEC7 haikupatikana, jaribu moja kwa moja (huenda LED tu ikawaka)</string>
+    <string name="flash_pair_a2_no_char">A2 · kituo cha kujaribu FFF1 hakipatikani, badilisha kituo</string>
+    <!-- FotorGear COB 快速配对：已验证 FFE0 / FFE1 + 05 00，不再逐条试候选帧 -->
+    <string name="flash_pair_fg_quick">FotorGear uoanishaji wa haraka · jaribu kwa gusa moja</string>
+    <string name="flash_pair_fg_hint">FotorGear imetambuliwa: gusa kitufe cha haraka, kitatuma amri iliyothibitishwa 05 00 (mwangaza baada ya karibu 200ms). Taa ikiwaka gusa «Hifadhi uoanishaji» chini.</string>
+    <string name="flash_pair_fg_fire">FotorGear · inajaribu kuwaka (mwangaza baada ya karibu 200ms)</string>
+    <string name="flash_pair_fg_done">FotorGear · imejaribiwa, taa ikiwaka gusa «Hifadhi uoanishaji» chini</string>
+    <string name="flash_pair_fg_no_char">FotorGear · kituo cha kujaribu FFE1 hakipatikani, badilisha kituo</string>
+    <string name="flash_pair_copy_profile">Nakili faili (unaweza kumpa rafiki / kwenye forum)</string>
+    <string name="flash_pair_copied">Faili imenakiliwa</string>
+    <string name="flash_pair_copy_empty">Bado hakuna faili ya kunakili</string>
+    <string name="flash_pair_done_meta">MAC    %1$s
+CH     %2$s
+TRIG   %3$s
+PAIRED %4$s   ·   IMELIYOTWA</string>
+    <string name="flash_pair_lcd_paired">PAIRED · taa ya nje iko tayari</string>
+    <string name="main_external_status_named">Flash ya nje: %1$s · %2$s</string>
+
+    <!-- ===== 外闪灯管理：设置面板可见入口 + 向导管理模式 ===== -->
+    <string name="flash_pair_manage_title">Usimamizi wa flash ya nje</string>
+    <string name="flash_pair_manage_subtitle">FLASH YA NJE / FAILI</string>
+    <string name="flash_pair_status_manage">MANAGE</string>
+    <string name="flash_pair_manage_header">Taa zilizooanishwa  %1$d</string>
+    <string name="flash_pair_manage_hint">Faili huhifadhi amri ya kusababisha kwa MAC ya taa; unapobadilisha kwenye «Flash: ya nje» huunganisha taa kiotomatiki. Nakili faili kumpa rafiki, au bandika maandishi kuingiza faili ya mtu mwingine.</string>
+    <string name="flash_pair_manage_empty">Bado hakuna taa zilizooanishwa. Gusa «Oanisha taa mpya», au unapobadilisha kwenye «Flash: ya nje» uoanishaji hufunguka kiotomatiki.</string>
+    <string name="flash_pair_manage_import">Ingiza faili kutoka kwenye clipboard</string>
+    <string name="flash_pair_manage_import_ok">Faili limeingizwa: %1$s</string>
+    <string name="flash_pair_manage_import_fail">Kwenye clipboard hakuna maandishi ya faili yanayotambulika</string>
+    <string name="flash_pair_primary_pair_new">＋ Oanisha taa mpya</string>
+    <string name="flash_pair_copy_short">Nakili</string>
+    <string name="flash_pair_manage_deleted">%1$s imefutwa</string>
+    <string name="flash_pair_manage_row_meta">%1$s   CH %2$s   TRIG %3$s</string>
+
+    <!-- 切到 EXT 档：机顶 EV 拨盘就地变成闪光灯细档补偿 -->
+    <string name="lcd_notice_flash_ev_fine">Fidia ya flash ya nje 0.5 EV/kiwango</string>
+
+    <!-- ===== 腰平取景（P0 骨架）：设置行 + 半屏控件条 ===== -->
+    <string name="a2_lamp_code">A2 LAMP</string>
+    <string name="a2_lamp_ready">Kituo cha amri kiko tayari (FEC7)</string>
+    <string name="a2_lamp_not_ready">Haiko tayari: inatumika unapounganisha A2 kwenye kiwango cha flash ya nje</string>
+    <string name="a2_lamp_brightness">Mwangaza wa taa ya modeli (0–100, 0 = kuzimwa)</string>
+    <string name="a2_lamp_cct">Joto la rangi (1–100, 100 = mwangaza mweupe)</string>
+    <string name="a2_lamp_reset">Rejesha modi ya flash</string>
+    <string name="a2_lamp_reset_done">Mfuatano wa kurejesha umechezwa tena (06 01 → 05 00 → 0c 00 → 03 00)</string>
+    <string name="a2_lamp_hint">Mwangaza = 0x06 (ukivuta hadi 0 hutoka kwenye modi ya taa ya modeli kiotomatiki), joto la rangi = 0x07. Taa ya modeli ikikaa wakati wote huathiri upigaji wa xenon mfululizo (kutoka picha ya pili hubaki LED tu); ivute hadi 0 kabla ya kupiga. ⚠️ Taa ikiwaka LED tu bila xenon, gusa «Rejesha modi ya flash».</string>
+    <string name="a2_lamp_close">Funga</string>
+    <string name="a2_lamp_pwr_title">Nguvu ya flash (kalibra ya viwango 8)</string>
+    <string name="a2_lamp_pwr_slider">Kiwango cha nguvu</string>
+    <string name="a2_lamp_pwr_full">Nguvu kamili 1/1</string>
+    <string name="a2_lamp_pwr_min">Ya chini kabisa 1/128</string>
+    <string name="a2_lamp_pwr_restore">Rejesha TTL</string>
+    <string name="a2_lamp_pwr_hint">Slider huchagua viwango 8 kati ya 1/1~1/128, ukiiacha nguvu hutumwa na kutumiwa kwenye picha inayofuata; pamoja na Pro ISO/shutter ya mikono kusanya sampuli za kalibra.</string>
+    <string name="a2_lamp_pwr_sent">Kiframe ya nguvu imetumwa: %1$s</string>
+    <string name="a2_lamp_pwr_no_support">Taa ya sasa haitumii kiframe ya nguvu</string>
+    <string name="eng_waist">Kifaa cha kutazama kiwango cha kiuno (mazinga ya simu inayokunjwa)</string>
+    <string name="eng_waist_hint">Zima = haitokei kamwe; Otomatiki = hutokea tu simu inayokunjwa ikifunguliwa nusu (simu ya kawaida haionekani); Kigao = simu ya kawaida pia hugawanyika nusu, kwa kurekebisha tu</string>
+    <string name="eng_waist_off">Zima</string>
+    <string name="eng_waist_auto">Otomatiki</string>
+    <string name="eng_waist_simulate">Kigao</string>
+    <string name="waist_level_label">WAIST LEVEL</string>
+    <string name="waist_level_engrave">RELIC CAM · WAIST FINDER</string>
+    <string name="waist_level_close">CLOSE</string>
+    <string name="waist_level_readout">EV 0 · OFF · 0/36</string>
+    <string name="waist_level_cd_shutter">Shutter</string>
+    <string name="waist_level_cd_rotate">Badilisha umbo la picha: otomatiki / 1:1 6×6 kati / 3:2 135 kamili</string>
+    <string name="lcd_notice_waist">Kifaa cha kiuno · nusu skrini</string>
+    <string name="lcd_notice_waist_off">Kifaa cha kiuno · kimezimwa</string>
+
+    <!-- ===== 权限拒绝铭牌 ===== -->
+    <string name="perm_dlg_camera_title">Ruhusa ya kamera inahitajika</string>
+    <string name="perm_dlg_camera_body">Bila hiyo kutazama na kupiga picha haviwezi kufanya kazi. Tafadhali iwashe kwenye Mipangilio → Programu → Ruhusa.</string>
+    <string name="perm_dlg_bt_title">Ruhusa ya Bluetooth inahitajika</string>
+    <string name="perm_dlg_bt_body">Flash ya nje huunganishwa kwa hiyo. Unaweza kuiwasha kwenye mipangilio, au kutumia flash ya ndani.</string>
+    <string name="perm_dlg_storage_title">Ruhusa ya kuhifadhi inahitajika</string>
+    <string name="perm_dlg_storage_body">Matoleo ya zamani ya Android yana ihitaji kuhifadhi negatifu na picha.</string>
+    <string name="perm_dlg_notif_title">Ruhusa ya arifa inahitajika</string>
+    <string name="perm_dlg_notif_body">Hukujulisha kutengeneza kunapokamilika. Unaweza kuiwasha kwenye mipangilio.</string>
+    <string name="perm_dlg_go_settings">Nenda mipangilio</string>
+    <string name="perm_dlg_dismiss">Nimeelewa</string>
+
+    <!-- 暗房编辑页：随机漏光（vc115） -->
+    <string name="edit_leak_label">Kuvuja kwa mwanga</string>
+    <string name="edit_leak_on">Washa</string>
+    <string name="edit_leak_off">Zima</string>
+    <string name="edit_hint_leak">Kuvuja kwa mwanga kumewashwa: kila unapohifadhi athari mpya hutolewa kwa bahati (eneo/rangi/nguvu vinatofautiana), kuiga hali ya kutotabirika ya kuvuja kwenye kifaa cha filamu</string>
+
+</resources>
