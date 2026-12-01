@@ -20,6 +20,7 @@ import com.filmcam.app.develop.ExifReader
 import com.filmcam.app.film.FlashCalibStore
 import com.filmcam.app.film.ShotMeta
 import com.filmcam.app.film.UndevelopedFilmStore
+import com.filmcam.app.ui.BitmapSampling
 import com.filmcam.app.ui.EdgeToEdge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -186,15 +187,25 @@ class CalibListActivity : AppCompatActivity() {
         else -> null
     }
 
-    /** 行内缩略图：直出底片（IS_PENDING=1 对本应用仍可读），1/16 采样足够看曝光好坏。 */
+    /** 行内缩略图：直出底片（IS_PENDING=1 对本应用仍可读），只画 64dp。
+     *  采样率按目标尺寸动态算：普通相机图仍是 1/16，超大导入图会继续翻倍，
+     *  避免一张 30000×20000 就吃掉 4.7MB。探测失败回退 1/16，不比旧版差。 */
     private fun decodeThumb(ctx: Context, raw: String): Bitmap? {
         val uri = handleUri(raw) ?: return null
+        val target = (64f * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(1)
         return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            val sample = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                BitmapSampling.sampleForLongEdge(bounds.outWidth, bounds.outHeight, target)
+            } else 16
             ctx.contentResolver.openInputStream(uri)?.use { input ->
                 BitmapFactory.decodeStream(
                     input, null,
                     BitmapFactory.Options().apply {
-                        inSampleSize = 16
+                        inSampleSize = sample
                         inPreferredConfig = Bitmap.Config.RGB_565
                     }
                 )

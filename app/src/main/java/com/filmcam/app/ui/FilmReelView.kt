@@ -75,11 +75,28 @@ class FilmReelView @JvmOverloads constructor(
     }
 
     fun setIcon(resId: Int) {
-        icon = try {
-            BitmapFactory.decodeResource(resources, resId)
+        val next = try {
+            // Play Vitals「BitmapFactory 未降采样」命中点：图标资源 512² 放在
+            // res/drawable/（无密度后缀），xxhdpi 上会放大解码到约 1536²≈9.4MB，
+            // 但这里只画 72dp×96dp。先探测尺寸，按显示长边降采样后再解码。
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(resources, resId, bounds)
+            val displayLongEdge = (96f * resources.displayMetrics.density).toInt()
+                .coerceAtLeast(1)
+            val sample = BitmapSampling.sampleForLongEdge(
+                bounds.outWidth, bounds.outHeight, displayLongEdge
+            )
+            BitmapFactory.decodeResource(
+                resources, resId,
+                BitmapFactory.Options().apply { inSampleSize = sample }
+            )
         } catch (_: Exception) {
             null
         }
+        val old = icon
+        icon = next
+        // 换卷会连续调用 setIcon，旧图标是独立位图，不回收会持续占着内存。
+        if (old !== null && old !== next && !old.isRecycled) old.recycle()
         invalidate()
     }
 
