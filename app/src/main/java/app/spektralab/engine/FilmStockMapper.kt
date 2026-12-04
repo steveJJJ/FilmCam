@@ -283,6 +283,19 @@ object FilmStockMapper {
          */
         val lensBlurUm: Float = LENS_BLUR_UM,
         /**
+         * 扫描柔度（`scanner_lens_blur`，**像素尺度**）：店扫镜头自身光学带来的柔化。
+         *
+         * null = 跟随输出档位（vc120 起两档均为 0.3；vc119 及以前 FRONTIER 为 2.2）；
+         * 非 null = 工程师面板显式覆盖全局值（机身属性，不按胶卷存）。
+         *
+         * 真机标定（S25U 实拍 DNG + 梯度冲洗）：这是「全场景发糊」的真凶——
+         * 2.2px 在 12MP 全幅上把 LAPVAR 从 336 砍到 7（98%），而 lens_blur_um
+         * 从 4→0 只挪 6.98→7.06。0.3px 是胶片柔感/字迹可读的平衡点，
+         * vc120 已把 FRONTIER 默认值从 2.2 降到 0.3；工程面板仍可手动调回发糊档。
+         * 范围 [0, SCAN_BLUR_MAX]，冲洗前仍过引擎预检兜底。
+         */
+        val scanLensBlur: Float? = null,
+        /**
          * 片框档位：把片基、齿孔、暗边文字一起扫进来，成片像一张底片扫描件（引擎 overscan）。
          * 开着就按 135 全画幅 36×24 片门裁成 3:2。
          */
@@ -566,6 +579,10 @@ object FilmStockMapper {
             outputStyle = OutputStyle.fromPrefs(sp.getInt("filmcam_output_style", DEFAULT_OUTPUT_STYLE.prefs)),
             // 镜头柔度同样全局存（机身的一部分），工程师面板标定用；区间 = 引擎真机验证过的接受范围
             lensBlurUm = sp.getFloat("filmcam_dev_lens_blur", LENS_BLUR_UM).coerceIn(0f, LENS_BLUR_MAX_UM),
+            // 扫描柔度：用 contains 区分「没设过」（跟随档位）和「显式设 0」（= 关，纯数码锐）
+            scanLensBlur = if (sp.contains("filmcam_dev_scan_blur")) {
+                sp.getFloat("filmcam_dev_scan_blur", 0f).coerceIn(0f, SCAN_BLUR_MAX)
+            } else null,
             // 色彩微调同样全局存（整体成色，不按胶卷）：y 正=冷/白、负=暖/黄；
             // m 正=青绿、负=洋红。没动过滑杆 = 0（不校色，纯净基线）。
             ccY = sp.getFloat("filmcam_dev_cc_y", CC_Y_DEFAULT).coerceIn(-CC_SHIFT_MAX, CC_SHIFT_MAX),
@@ -843,7 +860,20 @@ object FilmStockMapper {
         // 会把 ±1.0 的签名放大到失控。色彩微调是「家里暗房」的校色，只属于印相档。
         if (style.isScan) {
             val entries = scanExtraOverride ?: scanFinishEntries(style, scanFinishLevel)
-            entries.forEach { (k, v) -> sb.append(",\"").append(k).append("\":").append(v) }
+            // 扫描柔度机身旋钮（工程师面板）：覆盖档位默认值（vc120 起两档均 0.3）。
+            // 放在这里而不是 scanFinishEntries，是因为主冲洗路径显式传 scanExtraOverride，
+            // 只改档位函数会被绕过。entries 里没这个键就补一个（预检已剔除的除外——
+            // 被拒的键不该靠旋钮硬塞回去，那会让整帧失败）。
+            val overridden = settings.scanLensBlur?.let { blur ->
+                val literal = jsonNum(blur)
+                val found = entries.any { it.first == "scanner_lens_blur" }
+                if (found) {
+                    entries.map { (k, v) ->
+                        if (k == "scanner_lens_blur") k to literal else k to v
+                    }
+                } else entries + ("scanner_lens_blur" to literal)
+            } ?: entries
+            overridden.forEach { (k, v) -> sb.append(",\"").append(k).append("\":").append(v) }
         } else if (settings.ccY != 0f || settings.ccM != 0f) {
             // 印相档的滤色片只由色彩微调产生（默认 = 冻结定值，见 CC_*_DEFAULT）；
             // 用户显式全零 = 主动关掉，一个键都不发，回到不滤色的老成色。
@@ -943,6 +973,18 @@ object FilmStockMapper {
 
     /** 镜头柔度上限：引擎真机实测 0~35 都收、50000 被拒，超出区间由引擎硬校验兜底 */
     const val LENS_BLUR_MAX_UM = 35.0f
+
+    /**
+     * 扫描柔度默认（像素）：vc120 起 FRONTIER / NORITSU 统一 0.3。
+     * 真机梯度标定的清晰度/胶片柔感平衡点；UI 与参数构造共用这一个常量，避免读数飘。
+     */
+    const val SCAN_BLUR_DEFAULT = 0.3f
+
+    /**
+     * 扫描柔度上限（像素）：真机梯度标定 0/0.3/0.5/1/2.2 全被引擎接受。
+     * 上限给到 3.0，让工程师面板能手动重现旧的发糊档（2.2）做对比；默认已是 0.3。
+     */
+    const val SCAN_BLUR_MAX = 3.0f
 
     /**
      * 滤色片偏移上限：引擎硬区间 [-1,1]（真机报错原文
@@ -1081,7 +1123,11 @@ object FilmStockMapper {
      */
     fun scanFinishEntries(style: OutputStyle, level: Int): List<Pair<String, String>> {
         val safe = listOf(
-            "scanner_lens_blur" to (if (style == OutputStyle.FRONTIER) "2.2" else "0.3"),
+            // vc120：FRONTIER 从 2.2 降到 0.3。真机梯度标定（S25U 12MP 实拍 DNG）
+            // 证明 2.2px 像素级柔化把 LAPVAR 从 336 砍到 7（-98%），是全场景发糊真凶；
+            // 0.3 是「字迹清楚 + 胶片柔感保留」的平衡点，也是 Noritsu 一直在用的值。
+            // 两档风格差异仍由下面的 scene_latitude / 滤色片 / 密度曲线等参数拉开。
+            "scanner_lens_blur" to jsonNum(SCAN_BLUR_DEFAULT),
             "glare_active" to "false",
             "scene_latitude_active" to "true",
             "scene_latitude_rolloff" to (if (style == OutputStyle.FRONTIER) "2.6" else "1.8"),

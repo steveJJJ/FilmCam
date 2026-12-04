@@ -390,6 +390,10 @@ App 版本：%1$s (%2$d)
     <string name="eng_lens_blur">鏡頭柔度</string>
     <string name="eng_lens_hint">Sonnar 在底片上的柔度（機身屬性，不隨膠卷換）</string>
     <string name="eng_lens_note">0 = 關（純數位銳）· 4 預設（細節保留）· 8 輕微 · 12 f/5.6-8 觀感 · 20 明顯柔 · 35 奶油。改完下一次沖洗生效</string>
+    <string name="eng_scan_blur">掃描柔度</string>
+    <string name="eng_scan_blur_hint">店掃鏡頭的像素級柔化，機身屬性。vc120 默認已降為 0.3，拖到 2.2 可重現舊發糊作對比</string>
+    <string name="eng_scan_blur_note">跟隨檔位 = 兩檔均 0.3（vc120 默認，此前 Frontier 為 2.2）。0 = 關 · 0.3 推薦（字跡清楚、膠片柔感還在）· 0.5 輕微 · 1.0 明顯發糊 · 2.2 發糊（可手動重現作對比）。只對店掃檔生效，改完下一次沖洗生效</string>
+    <string name="eng_scan_blur_follow">恢復跟隨檔位</string>
     <string name="eng_jpeg_norm">JPEG 輸入校正</string>
     <string name="eng_jpeg_norm_hint">退掉手機 ISP 多加的那層色彩（僅 JPG / 匯入）</string>
     <string name="eng_jpeg_norm_note">預設 70%（v73：使用者回饋 JPG 仍偏濃，按 11-08 真機三檔插值上調；滿檔上限同步由 35% 提到 45%）· 0 = 關（與舊版逐像素一致）· 100% 會偏淡偏亮。機身設定面板的「色彩濃度」三檔與這根滑桿共用同一檔位，面板上顯示標準 / 淡 / 原始；拖到中間值則顯示「自訂」。整卷統一：由首幀統計定一個基準，一卷 36 張共用，不會忽濃忽淡；平淡、夜景與近單色畫面會自動減弱甚至不校正。不認機型：只量輸入被 ISP 調了多少，不同手機自動得到不同強度。只作用 JPG 與匯入照片，RAW 不受影響，也不動膠片和印相參數。改完下一次沖洗生效</string>

@@ -48,10 +48,22 @@ class RawSharpnessProbeActivity : Activity() {
             say("rawSourceSize=${runCatching { SpektraLabEngine.rawSourceSize()?.joinToString("x") }.getOrDefault("?")}")
             runCatching { eng.capabilities() }.getOrNull()?.let { say("capabilities=$it") }
 
-            val stock = "kodak_portra_400"
-            val print = "kodak_portra_endura"
-            val settings = FilmStockMapper.DevSettings()
-            val baseJson = FilmStockMapper.buildParamsJson(stock, print, settings)
+            // 优先读实拍落盘的 spektra_params.json（真实配方/柔化参数），
+            // 没有才回落到默认 portra 线性档——这样才能复现"用户看不出变化"的现场。
+            val liveParams = File(dir, "spektra_params.json")
+            val baseJson = if (liveParams.isFile) {
+                val txt = liveParams.readText()
+                say("params源=实拍 spektra_params.json (${txt.length}B) " +
+                    "stock=${runCatching { org.json.JSONObject(txt).optString("film_stock") }.getOrDefault("?")} " +
+                    "lens_blur=${runCatching { org.json.JSONObject(txt).optDouble("lens_blur_um") }.getOrDefault(-1)} " +
+                    "scan_blur=${runCatching { org.json.JSONObject(txt).optDouble("scanner_lens_blur") }.getOrDefault(-1)}")
+                txt
+            } else {
+                say("params源=默认 kodak_portra_400 线性档")
+                FilmStockMapper.buildParamsJson(
+                    "kodak_portra_400", "kodak_portra_endura", FilmStockMapper.DevSettings()
+                )
+            }
             val linearJson = SpektraProcessor.asLinearInput(baseJson)
 
             // ---------- 2. 逐值探测引擎是否接受 scanning.unsharp ----------
@@ -71,20 +83,29 @@ class RawSharpnessProbeActivity : Activity() {
             //  base    = 方案 A 生产链路：全分辨率冲洗 + 输出位图裁切（同尺寸）
             //  fullres = 全分辨率冲洗不裁（视角偏广，锐度天花板对照）
             //  u<值>   = fullres + 下发被接受的 unsharp 值
-            data class Variant(val name: String, val unsharp: String? = null)
+            // 梯度标定：分离 lens_blur / scanner_lens_blur 各自影响 + 关键区间细分
+            // 全部保留颗粒/光晕/其它参数，只动这两个 blur，找"胶片感 vs 清晰度"平衡点
+            fun blurJson(lens: String, scan: String): String =
+                SpektraProcessor.mergeParams(linearJson, mapOf(
+                    "lens_blur_um" to lens, "scanner_lens_blur" to scan))
+
+            data class Variant(val name: String, val json: String, val mode: String = "base")
             val variants = ArrayList<Variant>()
-            variants.add(Variant("legacy"))
-            variants.add(Variant("base"))
-            variants.add(Variant("fullres"))
-            accepted.forEach { v -> variants.add(Variant("u_${v.replace(".", "p")}", unsharp = v)) }
+            variants.add(Variant("base", linearJson))                       // 现状 lens4 scan2.2
+            variants.add(Variant("sep_l0s22", blurJson("0", "2.2")))         // 只关 lens
+            variants.add(Variant("sep_l4s0", blurJson("4", "0")))            // 只关 scan
+            variants.add(Variant("g_l0s0", blurJson("0", "0")))              // 全关上限
+            variants.add(Variant("g_l1s03", blurJson("1", "0.3")))           // PRINT 档 scan
+            variants.add(Variant("g_l1s05", blurJson("1", "0.5")))
+            variants.add(Variant("g_l2s05", blurJson("2", "0.5")))
+            variants.add(Variant("g_l2s10", blurJson("2", "1.0")))
+            variants.add(Variant("g_l1s10", blurJson("1", "1.0")))
 
             for (v in variants) {
                 val out = File(dir, "rawsharp_${v.name}.jpg")
-                val json = if (v.unsharp != null) {
-                    SpektraProcessor.mergeParams(linearJson, mapOf("scanning.unsharp" to v.unsharp))
-                } else linearJson
+                val json = v.json
 
-                when (v.name) {
+                when (v.mode) {
                     "legacy" -> {
                         // 旧链路复刻：prepareGateDng 做 Bayer 域 zoom 预裁，手动开 RAW 会话冲
                         val work = SpektraProcessor.prepareGateDng(

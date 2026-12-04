@@ -375,6 +375,10 @@ Memory available: %10$d MB / %11$d MB total
     <string name="eng_lens_blur">Lens softness</string>
     <string name="eng_lens_hint">Sonnar softness on film (part of the body, not per roll)</string>
     <string name="eng_lens_note">0 = off (digital-sharp) · 4 default (detail kept) · 8 slight · 12 f/5.6-8 look · 20 soft · 35 dreamy. Takes effect on the next development.</string>
+    <string name="eng_scan_blur">Scan softness</string>
+    <string name="eng_scan_blur_hint">Pixel-level softness of the scan lens (part of the body). vc120 defaults to 0.3; drag to 2.2 to reproduce the old blur</string>
+    <string name="eng_scan_blur_note">Follow style = both 0.3 (vc120 default; Frontier was 2.2). 0 = off · 0.3 recommended (sharp text, film softness kept) · 0.5 slight · 1.0 visibly soft · 2.2 heavily blurred (manual, for comparison). Scan styles only. Takes effect on the next development</string>
+    <string name="eng_scan_blur_follow">Follow style (reset)</string>
     <string name="eng_jpeg_norm">JPEG input correction</string>
     <string name="eng_jpeg_norm_hint">Undo the extra colour added by the phone ISP (JPG / import only)</string>
     <string name="eng_jpeg_norm_note">Default 70% (v73: raised after feedback that JPG still looked too saturated, interpolated from the 2026-11-08 three-step real-device calibration; the full-scale ceiling went from 35% to 45%) · 0 = off (pixel-identical to the previous version) · 100% looks pale and slightly bright. The Colour strength row in the camera settings panel shares this same value: Standard / Soft / Original, with Custom shown for any in-between value. One roll, one baseline: the first frame sets the strength and all 36 frames share it, so a roll never shifts in colour. Flat, night and near-monochrome scenes are damped or skipped. Device-agnostic: it measures how much the input was already graded by the ISP, so every phone gets its own strength. JPG and imported photos only; RAW is untouched and no film/printing parameter is changed. Takes effect on the next development.</string>

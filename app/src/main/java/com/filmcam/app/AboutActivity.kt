@@ -599,6 +599,7 @@ class AboutActivity : AppCompatActivity() {
         val rowStyle = view.findViewById<View>(R.id.rowEngStyle)
         val rowDev = view.findViewById<View>(R.id.rowEngDev)
         val rowLens = view.findViewById<View>(R.id.rowEngLens)
+        val rowScanBlur = view.findViewById<View>(R.id.rowEngScanBlur)
         val rowColor = view.findViewById<View>(R.id.rowEngColor)
         val rowJpeg = view.findViewById<View>(R.id.rowEngJpeg)
         val rowWaist = view.findViewById<View>(R.id.rowEngWaist)
@@ -620,6 +621,7 @@ class AboutActivity : AppCompatActivity() {
         val tvStyle = bindRow(rowStyle, R.string.set_style, R.string.eng_style_hint)
         bindRow(rowDev, R.string.set_dev, R.string.eng_dev_hint)
         val tvLens = bindRow(rowLens, R.string.eng_lens_blur, R.string.eng_lens_hint)
+        val tvScanBlur = bindRow(rowScanBlur, R.string.eng_scan_blur, R.string.eng_scan_blur_hint)
         val tvColor = bindRow(rowColor, R.string.eng_cc, R.string.eng_cc_hint)
         val tvJpeg = bindRow(rowJpeg, R.string.eng_jpeg_norm, R.string.eng_jpeg_norm_hint)
         val tvWaist = bindRow(rowWaist, R.string.eng_waist, R.string.eng_waist_hint)
@@ -685,6 +687,17 @@ class AboutActivity : AppCompatActivity() {
         tvLens.text = "${prefs.getFloat(
             "filmcam_dev_lens_blur", app.spektralab.engine.FilmStockMapper.LENS_BLUR_UM
         ).roundToInt()}μm"
+        // 扫描柔度：没设过 = 跟随档位默认值（vc120 起两档均 0.3），读数直接显示生效值
+        fun scanBlurLabel(): String {
+            if (!prefs.contains("filmcam_dev_scan_blur")) {
+                val follow = app.spektralab.engine.FilmStockMapper.SCAN_BLUR_DEFAULT
+                return getString(R.string.eng_scan_blur_follow) + " ${follow}"
+            }
+            val v = prefs.getFloat("filmcam_dev_scan_blur", 0f)
+                .coerceIn(0f, app.spektralab.engine.FilmStockMapper.SCAN_BLUR_MAX)
+            return String.format(java.util.Locale.US, "%.1f", v)
+        }
+        tvScanBlur.text = scanBlurLabel()
         // 色彩微调：同样全局一个值；没动过滑杆 = 0（不校色，纯净基线——
         // 冻结定值已取消，见 CC_Y_DEFAULT 注释）。滤色片全零时一个键都不发 = 关
         run {
@@ -726,6 +739,7 @@ class AboutActivity : AppCompatActivity() {
             app.spektralab.engine.FilmStockMapper.cycleOutputStyle(this)
             saveStyleName()
             refreshColorRow()
+            tvScanBlur.text = scanBlurLabel()   // 跟随档位时读数跟着档位变
         }
         // 冲洗参数：另开一层（颗粒/辉光/眩光/印相曝光/相纸），关掉后回到本控制台
         rowDev.setOnClickListener {
@@ -740,6 +754,15 @@ class AboutActivity : AppCompatActivity() {
             tick()
             consoleRef?.dismiss()
             showLensBlurDialog { showEngineerConsole() }
+        }
+        // 扫描柔度（店扫档生效）：全场景发糊的真凶，机身属性、全局存
+        rowScanBlur.setOnClickListener {
+            tick()
+            consoleRef?.dismiss()
+            showScanBlurDialog {
+                tvScanBlur.text = scanBlurLabel()
+                showEngineerConsole()
+            }
         }
         // 色彩微调（印相档专属）：整体成色（肤色偏黄这类），同样全局存、单独一层
         rowColor.setOnClickListener {
@@ -1063,6 +1086,65 @@ class AboutActivity : AppCompatActivity() {
 
         androidx.appcompat.app.AlertDialog.Builder(this, com.filmcam.app.ui.BodyTheme.dialogTheme)
             .setTitle(R.string.eng_lens_blur)
+            .setView(view)
+            .setPositiveButton(R.string.set_close, null)
+            .create()
+            .apply { setOnDismissListener { onClose() } }
+            .show()
+    }
+
+    /**
+     * 扫描柔度子面板（0–3.0px，步进 0.1）。
+     *
+     * 店扫镜头自身光学柔化（机身属性，不按胶卷存），只在店扫档生效。
+     * 这是 S25U「全场景发糊」的真凶：vc119 时 FRONTIER 档写死 2.2px，在 12MP
+     * 全幅上把 LAPVAR 砍掉 98%；真机梯度标定 0.3px 是清晰度/胶片柔感的平衡点，
+     * vc120 已把默认值降到 0.3，面板仍可调回 2.2 做对比。
+     *
+     * 不设 = 跟随档位默认值（0.3）；点「跟随档位」删键恢复。下一次冲洗生效。
+     */
+    private fun showScanBlurDialog(onClose: () -> Unit) {
+        val prefs = getSharedPreferences("filmcam", MODE_PRIVATE)
+        val view = layoutInflater.inflate(R.layout.dialog_scan_blur, null)
+        com.filmcam.app.ui.BodyTheme.applyToViewTree(view)
+        val sb = view.findViewById<SeekBar>(R.id.sbScanBlur)
+        val tv = view.findViewById<TextView>(R.id.tvScanBlurValue)
+        val btnFollow = view.findViewById<android.widget.Button>(R.id.btnScanBlurFollow)
+
+        val mapper = app.spektralab.engine.FilmStockMapper
+        val follow = mapper.SCAN_BLUR_DEFAULT
+        val cur = if (prefs.contains("filmcam_dev_scan_blur")) {
+            prefs.getFloat("filmcam_dev_scan_blur", 0f).coerceIn(0f, mapper.SCAN_BLUR_MAX)
+        } else follow
+
+        fun label(progress: Int) = String.format(java.util.Locale.US, "%.1f", progress / 10f)
+        fun setUi(progress: Int) {
+            sb.progress = progress
+            tv.text = label(progress)
+        }
+        setUi((cur * 10f).roundToInt())
+
+        val sliderTick = com.filmcam.app.ui.SliderTick(this)
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    sliderTick.onUserProgress()
+                    prefs.edit().putFloat("filmcam_dev_scan_blur", progress / 10f).apply()
+                }
+                tv.text = label(progress)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+        btnFollow.setOnClickListener {
+            tick()
+            prefs.edit().remove("filmcam_dev_scan_blur").apply()
+            setUi((follow * 10f).roundToInt())
+            tv.text = getString(R.string.eng_scan_blur_follow) + " " + label(sb.progress)
+        }
+
+        androidx.appcompat.app.AlertDialog.Builder(this, com.filmcam.app.ui.BodyTheme.dialogTheme)
+            .setTitle(R.string.eng_scan_blur)
             .setView(view)
             .setPositiveButton(R.string.set_close, null)
             .create()

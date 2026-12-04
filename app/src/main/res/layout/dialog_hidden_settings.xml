@@ -44,6 +44,16 @@
             android:layout_height="1dp"
             android:background="#26262A" />
 
+        <!-- 扫描柔度：店扫镜头的像素级柔化，机身属性。调它才能解决全场景发糊 -->
+        <include
+            android:id="@+id/rowEngScanBlur"
+            layout="@layout/item_setting_row" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#26262A" />
+
         <!-- 会影响出片的三项：与设置面板同一套行样式，读数就在右边 -->
         <View
             android:layout_width="match_parent"

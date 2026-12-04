@@ -89,23 +89,25 @@ class OutputStyleTest {
     }
 
     @Test
-    fun frontierStyle_hasSoftShoulderAndSofterScannerOptics() {
+    fun frontierStyle_hasSoftShoulderAndFixedScanBlur() {
         val o = json(FilmStockMapper.OutputStyle.FRONTIER)
         // 负片必须仍走印相（否则出的是底片），店扫味靠末端参数
         assertFalse(o.optBoolean("scan_film", false))
         assertEquals("kodak_portra_endura", o.getString("print_stock"))
         assertTrue(o.getBoolean("scene_latitude_active"))
-        assertTrue("Frontier 镜头偏柔，颗粒被轻微抹平", o.getDouble("scanner_lens_blur") > 1.0)
+        // vc120：2.2px 是真机实测的发糊真凶，已降到 0.3；Frontier 的柔感
+        // 现在由 scene_latitude 肩部与滤色片签名承担，不再靠像素级模糊抹颗粒。
+        assertEquals("vc120 起两档统一 0.3", 0.3, o.getDouble("scanner_lens_blur"), 0.001)
     }
 
     @Test
-    fun noritsuStyle_isHarderAndSharperThanFrontier() {
+    fun noritsuStyle_differsByToneNotByScanBlur() {
         val f = json(FilmStockMapper.OutputStyle.FRONTIER)
         val n = json(FilmStockMapper.OutputStyle.NORITSU)
-        assertTrue(
-            "Noritsu 颗粒更清晰 → 扫描仪柔化更小",
-            n.getDouble("scanner_lens_blur") < f.getDouble("scanner_lens_blur")
-        )
+        // vc120 起两档扫描柔度都是 0.3；风格差异靠密度曲线/滤色片/肩部，
+        // 不再靠「Frontier 更糊」——那正是用户实测发糊的根源。
+        assertEquals(0.3, f.getDouble("scanner_lens_blur"), 0.001)
+        assertEquals(0.3, n.getDouble("scanner_lens_blur"), 0.001)
         assertTrue(
             "Frontier 高光更柔 → 肩部 rolloff 更长",
             f.getDouble("scene_latitude_rolloff") > n.getDouble("scene_latitude_rolloff")
@@ -280,17 +282,16 @@ class OutputStyleTest {
     }
 
     @Test
-    fun scanStylesDropPaperGlareAndVaryScannerBlur() {
+    fun scanStylesDropPaperGlareAndShareSafeScanBlur() {
         // glare 是纸面反射的环境光；店扫拿的是数字图，没有印相表面
         val f = json(FilmStockMapper.OutputStyle.FRONTIER)
         val n = json(FilmStockMapper.OutputStyle.NORITSU)
         assertFalse(f.getBoolean("glare_active"))
         assertFalse(n.getBoolean("glare_active"))
-        // scanner_lens_blur 单位是像素：Frontier 镜头柔（抹平颗粒），Noritsu 锐（颗粒清晰）
-        assertTrue(
-            "Frontier 应比 Noritsu 更柔",
-            f.getDouble("scanner_lens_blur") > n.getDouble("scanner_lens_blur")
-        )
+        // vc120：两档都是 0.3（真机标定的清晰度/胶片柔感平衡点）。
+        // 旧的「Frontier 2.2 抹颗粒」被证实是把 12MP 糊穿的真凶，已弃用。
+        assertEquals(0.3, f.getDouble("scanner_lens_blur"), 0.001)
+        assertEquals(0.3, n.getDouble("scanner_lens_blur"), 0.001)
     }
 
     @Test

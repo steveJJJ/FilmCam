@@ -390,6 +390,10 @@ adb logcat 조각(선택. PC에서 adb logcat | findstr FILMCAM을 실행한 뒤
     <string name="eng_lens_blur">렌즈 부드러움</string>
     <string name="eng_lens_hint">네거티브에 담기는 Sonnar 렌즈의 부드러움(바디 속성이며 필름에 따라 바뀌지 않음)</string>
     <string name="eng_lens_note">0 = 꺼짐(순수 디지털 선예도) · 4 = 기본값(디테일 유지) · 8 = 약간 · 12 = f/5.6-8 수준 · 20 = 뚜렷하게 부드러움 · 35 = 크리미. 변경 후 다음 현상부터 적용됩니다.</string>
+    <string name="eng_scan_blur">스캔 부드러움</string>
+    <string name="eng_scan_blur_hint">스캔 렌즈의 픽셀 단위 부드러움(바디 속성). vc120 기본값은 0.3이며, 2.2로 옮기면 예전 흐림을 재현</string>
+    <string name="eng_scan_blur_note">스타일 따름 = 두 스타일 모두 0.3(vc120 기본, 이전 Frontier는 2.2). 0 = 꺼짐 · 0.3 권장(글자 선명, 필름 부드러움 유지) · 0.5 약간 · 1.0 뚜렷하게 부드러움 · 2.2 심하게 흐림(수동 재현 가능). 스캔 스타일에만 적용, 다음 현상부터 반영</string>
+    <string name="eng_scan_blur_follow">스타일 따름 (초기화)</string>
     <string name="eng_jpeg_norm">JPEG 입력 보정</string>
     <string name="eng_jpeg_norm_hint">휴대폰 ISP가 더한 색을 되돌립니다(JPG / 가져온 사진에만 적용)</string>
     <string name="eng_jpeg_norm_note">기본값 70%(v73: JPG가 여전히 진하다는 사용자 의견을 반영해 11-08 실기기 3단계 보간값으로 상향 조정. 최대 한도도 35%에서 45%로 상향) · 0 = 꺼짐(이전 버전과 픽셀 단위로 동일) · 100%는 연하고 밝게 나옵니다. 바디 설정 패널의 \'색 농도\' 3단계와 이 슬라이더가 같은 값을 공유하며, 패널에는 표준 / 연하게 / 원본으로 표시됩니다. 중간 값으로 드래그하면 \'사용자 지정\'으로 표시됩니다. 한 롤에 하나의 기준을 적용해 36장이 같은 강도를 공유하므로 색이 들쭉날쭉하지 않습니다. 플랫, 야경, 거의 단색인 화면은 자동으로 강도를 줄이거나 보정을 생략합니다. 기기 종류를 가리지 않습니다. 입력이 ISP에서 얼마나 보정됐는지만 측정하므로 휴대폰마다 알맞은 강도가 자동으로 정해집니다. JPG와 가져온 사진에만 적용되며 RAW는 영향받지 않고 필름/인화 파라미터도 변경하지 않습니다. 변경 후 다음 현상부터 적용됩니다.</string>
