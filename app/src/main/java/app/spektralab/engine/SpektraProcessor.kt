@@ -305,10 +305,22 @@ object SpektraProcessor {
             // 就会二次反 gamma（中灰 0.18→0.027，≈ -2.7EV）——主参数一旦被拒掉兜底，
             // 成片立刻「暗、闷、黑位死」，正是这次用户反馈的现象。
             val chain = buildRawParamChain(primaryJson, fallbackParamsJsons)
+            // 方案 A（12-05 RAW 全场景发糊根因修复）：T3 35mm 视角的 zoom 裁切
+            // 不再在 DNG 解码前改 ActiveArea（Bayer 域先砍 1/1.52 → 12.48MP 变 5.4MP，
+            // 高频永久丢失），改为整条胶片链在**全分辨率 12.48MP** 上跑完，最后在输出
+            // 位图上中心裁到同一视角。同尺寸实测锐度 72.4 → 182.8（2.53 倍，真机 S25U）。
+            //
+            // 只有「无片框 + 无日期」才走新路径：齿孔/片基/日期都是**引擎在画幅边缘**
+            // 画的，输出后再裁会把它们撕掉。这两类帧沿用旧预裁，保证版式不被破坏。
+            // 机身 vc114 起片框钉死 OFF、日期默认关，绝大多数帧都吃到这次修复。
+            val outputZoomCrop = useFullResThenCrop(paramsJson)
             // 片门预裁：改写缓存副本的 ActiveArea（见 prepareGateDng），原底片不动。
             // zoomRatio 来自帧记录（ShotMeta.zoom），不用进程内的全局动态值——冲洗可能
             // 发生在另一个进程、冷启动后直接进暗房，那时相机还没初始化，全局值不准。
-            val workPath = prepareGateDng(dngPath, context.cacheDir, paramsJson, zoomRatio, gainEv)
+            val workPath = prepareGateDng(
+                dngPath, context.cacheDir, paramsJson, zoomRatio, gainEv,
+                skipZoomCrop = outputZoomCrop,
+            )
 
             var rendered: Pair<Int, Int>? = null
             var fellBack = false
@@ -327,15 +339,21 @@ object SpektraProcessor {
             } finally {
                 if (workPath != dngPath) runCatching { java.io.File(workPath).delete() }
             }
-            val dims = rendered
+            var dims = rendered
                 ?: throw IllegalStateException("RAW 冲洗失败（${chain.size} 档参数全部未被引擎接受）")
+            if (outputZoomCrop) {
+                // 全分辨率链路：这里把 4:3 全幅裁到 T3 35mm 视角，尺寸与旧预裁完全一致，
+                // 下游 gateCrop / RawUpscaler / EXIF 的口径一点不用动。
+                cropOutputZoom(outJpegPath, zoomRatio)?.let { dims = it }
+                    ?: Log.w(TAG, "输出裁切失败，保住全分辨率成片（视角偏广但锐度不损失）")
+            }
             val src = runCatching { SpektraLabEngine.rawSourceSize() }.getOrDefault(null)
             val outKb = runCatching { java.io.File(outJpegPath).length() / 1024 }.getOrDefault(0)
             Log.i(
                 TAG,
                 "RAW 底片 ${java.io.File(dngPath).name} 源尺寸=${src?.joinToString("x")} " +
                     "出图 ${dims.first}x${dims.second} 文件=${outKb}KB 兜底=$fellBack " +
-                    "帧变焦=$zoomRatio→${effectiveZoomRatio(zoomRatio)}"
+                    "帧变焦=$zoomRatio→${effectiveZoomRatio(zoomRatio)} 裁切=$outputZoomCrop"
             )
             ProcessResult(true, dims.first, dims.second, false, "", fellBack)
         } catch (e: Throwable) {
@@ -345,6 +363,73 @@ object SpektraProcessor {
     }
 
     // ---------- P3 RAW 片门预裁（ActiveArea 改写方案） ----------
+
+    /**
+     * 方案 A 分流：这一帧是否走「全分辨率冲洗 + 输出位图裁切」。
+     *
+     * 真机 S25U 定量（12-05）：Bayer 域 zoom 预裁把 12.48MP 砍到 5.4MP，
+     * 同尺寸锐度 72.4；全分辨率冲洗后再裁 182.8 —— 差 2.53 倍。
+     *
+     * 但不能无差别切换：齿孔/片基（`overscan_active`）与日期（`date_imprint_active`）
+     * 都是**引擎在画幅边缘**画的，输出后再中心裁会把它们撕掉。这两类帧沿用旧预裁，
+     * 版式一寸不动。机身 vc114 起片框钉死 OFF、日期 11-13 起默认关，
+     * 绝大多数帧都走新路径。
+     */
+    internal fun useFullResThenCrop(paramsJson: String): Boolean = runCatching {
+        val o = org.json.JSONObject(paramsJson)
+        !o.optBoolean("overscan_active", false) && !o.optBoolean("date_imprint_active", false)
+    }.getOrDefault(false)   // 解析不动 → 保守走旧路径
+
+    /**
+     * 输出位图中心裁切：把全分辨率 4:3 成片裁到 T3 35mm 视角 —— 与旧 Bayer 域
+     * [zoomCrop] 是同一块画面、同一组尺寸，只是发生在 demosaic + 胶片链**之后**。
+     *
+     * 用 BitmapRegionDecoder 只读目标矩形（不整张 12MP 解码进堆），避免冲洗期内存
+     * 峰值翻倍。裁完直接覆盖 JPEG；失败返回 null，调用方保住全幅成片（视角偏广但
+     * 锐度不损失，比丢帧好）。
+     */
+    internal fun cropOutputZoom(jpegPath: String, zoomRatio: Float): Pair<Int, Int>? {
+        val opts = android.graphics.BitmapFactory.Options().apply {
+            inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+        }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(jpegPath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val rect = zoomCrop(bounds.outWidth, bounds.outHeight, zoomRatio)
+        if (rect[2] == bounds.outWidth && rect[3] == bounds.outHeight) {
+            return bounds.outWidth to bounds.outHeight   // 没有裁切需求（zoom≈1）
+        }
+        val dec = try {
+            android.graphics.BitmapRegionDecoder.newInstance(jpegPath, false)
+        } catch (e: Throwable) {
+            Log.w(TAG, "输出区域解码器创建失败: ${e.message}")
+            null
+        }
+        if (dec == null) return null
+        val bmp: Bitmap? = try {
+            dec.decodeRegion(
+                android.graphics.Rect(rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]),
+                opts,
+            )
+        } catch (e: Throwable) {
+            Log.w(TAG, "输出区域解码失败: ${e.message}")
+            null
+        } finally {
+            dec.recycle()
+        }
+        if (bmp == null) return null
+        return try {
+            java.io.FileOutputStream(jpegPath).use { out ->
+                bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, out)
+            }
+            bmp.width to bmp.height
+        } catch (e: Throwable) {
+            Log.w(TAG, "输出裁切回写失败: ${e.message}")
+            null
+        } finally {
+            if (!bmp.isRecycled) bmp.recycle()
+        }
+    }
 
     /**
      * 把参数里的 `input_cctf_decoding` 改成 false —— RAW 会话专用。
@@ -405,6 +490,8 @@ object SpektraProcessor {
         zoomRatio: Float = 0f,
         /** v40 输入层曝光（EV）；0 = 不缩放。只改缓存副本，原底片不动 */
         gainEv: Double = 0.0,
+        /** 方案 A：跳过 Bayer 域 zoom 预裁，全分辨率冲洗（输出位图再裁，见 cropOutputZoom） */
+        skipZoomCrop: Boolean = false,
     ): String {
         val geo = runCatching {
             java.io.File(dngPath).inputStream().use { ins ->
@@ -422,7 +509,10 @@ object SpektraProcessor {
         //    （真机实锤：RAW 成片比 JPEG 广 1.52 倍）——冲洗端自己补同样的裁切。
         //    原点偶对齐：CFAPattern 从 ActiveArea 左上角起排，偶偏移不改 Bayer 相位。
         //    片框开关都裁（视角是机身属性，与片框无关）
-        val z = zoomCrop(geo.width, geo.height, zoomRatio)
+        //    方案 A（skipZoomCrop=true）：这一步整体跳过，全幅进引擎，裁切推迟到
+        //    输出位图（cropOutputZoom），保住 demosaic 之前的全部高频。
+        val z = if (skipZoomCrop) intArrayOf(0, 0, geo.width, geo.height)
+        else zoomCrop(geo.width, geo.height, zoomRatio)
         var cx = z[0]
         var cy = z[1]
         var cw = z[2]
@@ -498,7 +588,11 @@ object SpektraProcessor {
             Log.w(TAG, "预裁改写失败，用原底片冲: $dngPath")
             return dngPath
         }
-        Log.i(TAG, "RAW 预裁：源 ${geo.width}x${geo.height} → ${cw}x${ch}（变焦对齐 1/${effectiveZoomRatio(zoomRatio)} + 片门，已改写 ActiveArea）")
+        Log.i(
+            TAG,
+            if (skipZoomCrop) "RAW 工作副本：全幅 ${cw}x${ch} 不预裁（方案 A，输出位图再裁），仅叠输入曝光 $gainEv EV"
+            else "RAW 预裁：源 ${geo.width}x${geo.height} → ${cw}x${ch}（变焦对齐 1/${effectiveZoomRatio(zoomRatio)} + 片门，已改写 ActiveArea）"
+        )
         return work.absolutePath
     }
 
