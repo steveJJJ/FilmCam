@@ -376,8 +376,8 @@ Memory available: %10$d MB / %11$d MB total
     <string name="eng_lens_hint">Sonnar softness on film (part of the body, not per roll)</string>
     <string name="eng_lens_note">0 = off (digital-sharp) · 4 default (detail kept) · 8 slight · 12 f/5.6-8 look · 20 soft · 35 dreamy. Takes effect on the next development.</string>
     <string name="eng_scan_blur">Scan softness</string>
-    <string name="eng_scan_blur_hint">Pixel-level softness of the scan lens (part of the body). vc120 defaults to 0.3; drag to 2.2 to reproduce the old blur</string>
-    <string name="eng_scan_blur_note">Follow style = both 0.3 (vc120 default; Frontier was 2.2). 0 = off · 0.3 recommended (sharp text, film softness kept) · 0.5 slight · 1.0 visibly soft · 2.2 heavily blurred (manual, for comparison). Scan styles only. Takes effect on the next development</string>
+    <string name="eng_scan_blur_hint">Pixel-level softness of the scan lens (part of the body). vc121 defaults to 1.0; drag to 0.3 for sharper text or 2.2 to reproduce the old blur</string>
+    <string name="eng_scan_blur_note">Follow style = both 1.0 (vc121 default; vc120 was 0.3, earlier Frontier 2.2). 0 = off · 0.3 sharpest · 0.5 slight · 1.0 default (visibly soft) · 2.2 heavily blurred (manual, for comparison). Scan styles only. Takes effect on the next development</string>
     <string name="eng_scan_blur_follow">Follow style (reset)</string>
     <string name="eng_jpeg_norm">JPEG input correction</string>
     <string name="eng_jpeg_norm_hint">Undo the extra colour added by the phone ISP (JPG / import only)</string>

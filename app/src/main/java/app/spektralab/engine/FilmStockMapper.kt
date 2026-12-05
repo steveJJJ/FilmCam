@@ -285,13 +285,14 @@ object FilmStockMapper {
         /**
          * 扫描柔度（`scanner_lens_blur`，**像素尺度**）：店扫镜头自身光学带来的柔化。
          *
-         * null = 跟随输出档位（vc120 起两档均为 0.3；vc119 及以前 FRONTIER 为 2.2）；
+         * null = 跟随输出档位（vc121 起两档均为 1.0；vc120 为 0.3；vc119 及以前 FRONTIER 为 2.2）；
          * 非 null = 工程师面板显式覆盖全局值（机身属性，不按胶卷存）。
          *
          * 真机标定（S25U 实拍 DNG + 梯度冲洗）：这是「全场景发糊」的真凶——
          * 2.2px 在 12MP 全幅上把 LAPVAR 从 336 砍到 7（98%），而 lens_blur_um
-         * 从 4→0 只挪 6.98→7.06。0.3px 是胶片柔感/字迹可读的平衡点，
-         * vc120 已把 FRONTIER 默认值从 2.2 降到 0.3；工程面板仍可手动调回发糊档。
+         * 从 4→0 只挪 6.98→7.06。梯度：0.3=325（最清晰）/ 1.0=23（明显柔）/ 2.2=7（糊穿）。
+         * vc120 先降到 0.3，vc121 按用户拍板改为 1.0（接受可见柔化换胶片味）；
+         * 工程面板仍可手动调到任意档做对比。
          * 范围 [0, SCAN_BLUR_MAX]，冲洗前仍过引擎预检兜底。
          */
         val scanLensBlur: Float? = null,
@@ -860,7 +861,7 @@ object FilmStockMapper {
         // 会把 ±1.0 的签名放大到失控。色彩微调是「家里暗房」的校色，只属于印相档。
         if (style.isScan) {
             val entries = scanExtraOverride ?: scanFinishEntries(style, scanFinishLevel)
-            // 扫描柔度机身旋钮（工程师面板）：覆盖档位默认值（vc120 起两档均 0.3）。
+            // 扫描柔度机身旋钮（工程师面板）：覆盖档位默认值（vc121 起两档均 1.0）。
             // 放在这里而不是 scanFinishEntries，是因为主冲洗路径显式传 scanExtraOverride，
             // 只改档位函数会被绕过。entries 里没这个键就补一个（预检已剔除的除外——
             // 被拒的键不该靠旋钮硬塞回去，那会让整帧失败）。
@@ -975,14 +976,16 @@ object FilmStockMapper {
     const val LENS_BLUR_MAX_UM = 35.0f
 
     /**
-     * 扫描柔度默认（像素）：vc120 起 FRONTIER / NORITSU 统一 0.3。
-     * 真机梯度标定的清晰度/胶片柔感平衡点；UI 与参数构造共用这一个常量，避免读数飘。
+     * 扫描柔度默认（像素）：vc121 起 FRONTIER / NORITSU 统一 1.0（用户拍板）。
+     * 真机梯度标定：0.3 最清晰（LAPVAR 325），1.0 明显柔（23），2.2 糊穿（7）。
+     * 用户选择 1.0 作为默认——接受可见柔化换更强胶片味；工程面板可随时调低。
+     * UI 与参数构造共用这一个常量，避免读数飘。
      */
-    const val SCAN_BLUR_DEFAULT = 0.3f
+    const val SCAN_BLUR_DEFAULT = 1.0f
 
     /**
      * 扫描柔度上限（像素）：真机梯度标定 0/0.3/0.5/1/2.2 全被引擎接受。
-     * 上限给到 3.0，让工程师面板能手动重现旧的发糊档（2.2）做对比；默认已是 0.3。
+     * 上限给到 3.0，让工程师面板能手动重现旧的发糊档（2.2）做对比；默认已是 1.0。
      */
     const val SCAN_BLUR_MAX = 3.0f
 
@@ -1123,9 +1126,8 @@ object FilmStockMapper {
      */
     fun scanFinishEntries(style: OutputStyle, level: Int): List<Pair<String, String>> {
         val safe = listOf(
-            // vc120：FRONTIER 从 2.2 降到 0.3。真机梯度标定（S25U 12MP 实拍 DNG）
-            // 证明 2.2px 像素级柔化把 LAPVAR 从 336 砍到 7（-98%），是全场景发糊真凶；
-            // 0.3 是「字迹清楚 + 胶片柔感保留」的平衡点，也是 Noritsu 一直在用的值。
+            // vc120 把 FRONTIER 从 2.2 降到 0.3（真机证明 2.2px 是把 12MP 糊穿的真凶）；
+            // vc121 按用户拍板把两档统一改为 1.0——保留可见胶片柔化，但不像 2.2 那样糊穿。
             // 两档风格差异仍由下面的 scene_latitude / 滤色片 / 密度曲线等参数拉开。
             "scanner_lens_blur" to jsonNum(SCAN_BLUR_DEFAULT),
             "glare_active" to "false",

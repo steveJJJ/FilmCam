@@ -95,19 +95,19 @@ class OutputStyleTest {
         assertFalse(o.optBoolean("scan_film", false))
         assertEquals("kodak_portra_endura", o.getString("print_stock"))
         assertTrue(o.getBoolean("scene_latitude_active"))
-        // vc120：2.2px 是真机实测的发糊真凶，已降到 0.3；Frontier 的柔感
-        // 现在由 scene_latitude 肩部与滤色片签名承担，不再靠像素级模糊抹颗粒。
-        assertEquals("vc120 起两档统一 0.3", 0.3, o.getDouble("scanner_lens_blur"), 0.001)
+        // vc120：2.2px 是真机实测的发糊真凶；vc121 按用户拍板改为 1.0（可见柔化）。
+        // Frontier 的风格差异另由 scene_latitude 肩部与滤色片签名承担。
+        assertEquals("vc121 起两档统一 1.0", 1.0, o.getDouble("scanner_lens_blur"), 0.001)
     }
 
     @Test
     fun noritsuStyle_differsByToneNotByScanBlur() {
         val f = json(FilmStockMapper.OutputStyle.FRONTIER)
         val n = json(FilmStockMapper.OutputStyle.NORITSU)
-        // vc120 起两档扫描柔度都是 0.3；风格差异靠密度曲线/滤色片/肩部，
+        // vc121 起两档扫描柔度都是 1.0；风格差异靠密度曲线/滤色片/肩部，
         // 不再靠「Frontier 更糊」——那正是用户实测发糊的根源。
-        assertEquals(0.3, f.getDouble("scanner_lens_blur"), 0.001)
-        assertEquals(0.3, n.getDouble("scanner_lens_blur"), 0.001)
+        assertEquals(1.0, f.getDouble("scanner_lens_blur"), 0.001)
+        assertEquals(1.0, n.getDouble("scanner_lens_blur"), 0.001)
         assertTrue(
             "Frontier 高光更柔 → 肩部 rolloff 更长",
             f.getDouble("scene_latitude_rolloff") > n.getDouble("scene_latitude_rolloff")
@@ -288,10 +288,10 @@ class OutputStyleTest {
         val n = json(FilmStockMapper.OutputStyle.NORITSU)
         assertFalse(f.getBoolean("glare_active"))
         assertFalse(n.getBoolean("glare_active"))
-        // vc120：两档都是 0.3（真机标定的清晰度/胶片柔感平衡点）。
+        // vc121：两档都是 1.0（用户拍板：接受可见柔化换胶片味）。
         // 旧的「Frontier 2.2 抹颗粒」被证实是把 12MP 糊穿的真凶，已弃用。
-        assertEquals(0.3, f.getDouble("scanner_lens_blur"), 0.001)
-        assertEquals(0.3, n.getDouble("scanner_lens_blur"), 0.001)
+        assertEquals(1.0, f.getDouble("scanner_lens_blur"), 0.001)
+        assertEquals(1.0, n.getDouble("scanner_lens_blur"), 0.001)
     }
 
     @Test

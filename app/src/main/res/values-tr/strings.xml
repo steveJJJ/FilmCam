@@ -418,8 +418,8 @@ Relic Cam\'in kendisi internet izni yoktur; satın alma işlemini uygulamayı ku
     <string name="eng_lens_hint">Sonnar\'ın negatifteki yumuşaklığı (gövde özelliği, filmle değişmez)</string>
     <string name="eng_lens_note">0 = kapalı (tam dijital keskinlik) · 4 varsayılan (ayrıntı korunur) · 8 hafif · 12 f/5.6-8 görünümü · 20 belirgin yumuşaklık · 35 kremsi. Değişiklik bir sonraki geliştirmede etkir</string>
     <string name="eng_scan_blur">Tarama yumuşaklığı</string>
-    <string name="eng_scan_blur_hint">Tarama lensinin piksel düzeyinde yumuşaklığı (gövde özelliği). vc120 varsayılanı 0.3; eski bulanıklığı görmek için 2.2 ye sürükleyin</string>
-    <string name="eng_scan_blur_note">Stili izle = ikisi de 0.3 (vc120 varsayılanı; Frontier eskiden 2.2 idi). 0 = kapalı · 0.3 önerilen (net yazı, film yumuşaklığı korunur) · 0.5 hafif · 1.0 belirgin · 2.2 aşırı bulanık (elle geri getirilebilir). Yalnızca tarama stillerinde geçerli. Bir sonraki geliştirmede etkir</string>
+    <string name="eng_scan_blur_hint">Tarama lensinin piksel düzeyinde yumuşaklığı (gövde özelliği). vc121 varsayılanı 1.0; daha net için 0.3 e, eski bulanıklığı görmek için 2.2 ye sürükleyin</string>
+    <string name="eng_scan_blur_note">Stili izle = ikisi de 1.0 (vc121 varsayılanı; vc120 0.3 idi; eski Frontier 2.2 idi). 0 = kapalı · 0.3 en net · 0.5 hafif · 1.0 varsayılan (belirgin yumuşaklık) · 2.2 aşırı bulanık (elle geri getirilebilir). Yalnızca tarama stillerinde geçerli. Bir sonraki geliştirmede etkir</string>
     <string name="eng_scan_blur_follow">Stili izle (sıfırla)</string>
     <string name="eng_jpeg_norm">JPEG giriş düzeltmesi</string>
     <string name="eng_jpeg_norm_hint">Telefon ISP\'sinin eklediği renk katmanını kaldırın (yalnızca JPG / içe aktarma)</string>

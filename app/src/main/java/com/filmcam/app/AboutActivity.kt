@@ -687,7 +687,7 @@ class AboutActivity : AppCompatActivity() {
         tvLens.text = "${prefs.getFloat(
             "filmcam_dev_lens_blur", app.spektralab.engine.FilmStockMapper.LENS_BLUR_UM
         ).roundToInt()}μm"
-        // 扫描柔度：没设过 = 跟随档位默认值（vc120 起两档均 0.3），读数直接显示生效值
+        // 扫描柔度：没设过 = 跟随档位默认值（vc121 起两档均 1.0），读数直接显示生效值
         fun scanBlurLabel(): String {
             if (!prefs.contains("filmcam_dev_scan_blur")) {
                 val follow = app.spektralab.engine.FilmStockMapper.SCAN_BLUR_DEFAULT
@@ -1098,10 +1098,10 @@ class AboutActivity : AppCompatActivity() {
      *
      * 店扫镜头自身光学柔化（机身属性，不按胶卷存），只在店扫档生效。
      * 这是 S25U「全场景发糊」的真凶：vc119 时 FRONTIER 档写死 2.2px，在 12MP
-     * 全幅上把 LAPVAR 砍掉 98%；真机梯度标定 0.3px 是清晰度/胶片柔感的平衡点，
-     * vc120 已把默认值降到 0.3，面板仍可调回 2.2 做对比。
+     * 全幅上把 LAPVAR 砍掉 98%；梯度标定 0.3 最清晰 / 1.0 明显柔 / 2.2 糊穿。
+     * vc120 先降到 0.3，vc121 按用户拍板改为 1.0，面板仍可调到任意档做对比。
      *
-     * 不设 = 跟随档位默认值（0.3）；点「跟随档位」删键恢复。下一次冲洗生效。
+     * 不设 = 跟随档位默认值（1.0）；点「跟随档位」删键恢复。下一次冲洗生效。
      */
     private fun showScanBlurDialog(onClose: () -> Unit) {
         val prefs = getSharedPreferences("filmcam", MODE_PRIVATE)

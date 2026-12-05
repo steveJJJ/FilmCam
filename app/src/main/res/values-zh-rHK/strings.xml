@@ -391,8 +391,8 @@ App 版本：%1$s (%2$d)
     <string name="eng_lens_hint">Sonnar 在底片上的柔度（機身屬性，不隨膠卷換）</string>
     <string name="eng_lens_note">0 = 關（純數位銳）· 4 預設（細節保留）· 8 輕微 · 12 f/5.6-8 觀感 · 20 明顯柔 · 35 奶油。改完下一次沖洗生效</string>
     <string name="eng_scan_blur">掃描柔度</string>
-    <string name="eng_scan_blur_hint">店掃鏡頭的像素級柔化，機身屬性。vc120 默認已降為 0.3，拖到 2.2 可重現舊發糊作對比</string>
-    <string name="eng_scan_blur_note">跟隨檔位 = 兩檔均 0.3（vc120 默認，此前 Frontier 為 2.2）。0 = 關 · 0.3 推薦（字跡清楚、膠片柔感還在）· 0.5 輕微 · 1.0 明顯發糊 · 2.2 發糊（可手動重現作對比）。只對店掃檔生效，改完下一次沖洗生效</string>
+    <string name="eng_scan_blur_hint">店掃鏡頭的像素級柔化，機身屬性。vc121 默認 1.0，拖到 0.3 更清晰、2.2 重現舊發糊</string>
+    <string name="eng_scan_blur_note">跟隨檔位 = 兩檔均 1.0（vc121 默認，vc120 為 0.3，更早 Frontier 2.2）。0 = 關 · 0.3 最清晰 · 0.5 輕微 · 1.0 默認（明顯柔）· 2.2 糊穿（可手動重現作對比）。只對店掃檔生效，改完下一次沖洗生效</string>
     <string name="eng_scan_blur_follow">恢復跟隨檔位</string>
     <string name="eng_jpeg_norm">JPEG 輸入校正</string>
     <string name="eng_jpeg_norm_hint">退掉手機 ISP 多加的那層色彩（僅 JPG / 匯入）</string>

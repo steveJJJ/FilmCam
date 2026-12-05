@@ -391,8 +391,8 @@ adb logcat 조각(선택. PC에서 adb logcat | findstr FILMCAM을 실행한 뒤
     <string name="eng_lens_hint">네거티브에 담기는 Sonnar 렌즈의 부드러움(바디 속성이며 필름에 따라 바뀌지 않음)</string>
     <string name="eng_lens_note">0 = 꺼짐(순수 디지털 선예도) · 4 = 기본값(디테일 유지) · 8 = 약간 · 12 = f/5.6-8 수준 · 20 = 뚜렷하게 부드러움 · 35 = 크리미. 변경 후 다음 현상부터 적용됩니다.</string>
     <string name="eng_scan_blur">스캔 부드러움</string>
-    <string name="eng_scan_blur_hint">스캔 렌즈의 픽셀 단위 부드러움(바디 속성). vc120 기본값은 0.3이며, 2.2로 옮기면 예전 흐림을 재현</string>
-    <string name="eng_scan_blur_note">스타일 따름 = 두 스타일 모두 0.3(vc120 기본, 이전 Frontier는 2.2). 0 = 꺼짐 · 0.3 권장(글자 선명, 필름 부드러움 유지) · 0.5 약간 · 1.0 뚜렷하게 부드러움 · 2.2 심하게 흐림(수동 재현 가능). 스캔 스타일에만 적용, 다음 현상부터 반영</string>
+    <string name="eng_scan_blur_hint">스캔 렌즈의 픽셀 단위 부드러움(바디 속성). vc121 기본값은 1.0이며, 0.3으로 옮기면 더 선명해지고 2.2로 옮기면 예전 흐림을 재현</string>
+    <string name="eng_scan_blur_note">스타일 따름 = 두 스타일 모두 1.0(vc121 기본, vc120은 0.3, 이전 Frontier는 2.2). 0 = 꺼짐 · 0.3 가장 선명 · 0.5 약간 · 1.0 기본(뚜렷하게 부드러움) · 2.2 심하게 흐림(수동 재현 가능). 스캔 스타일에만 적용, 다음 현상부터 반영</string>
     <string name="eng_scan_blur_follow">스타일 따름 (초기화)</string>
     <string name="eng_jpeg_norm">JPEG 입력 보정</string>
     <string name="eng_jpeg_norm_hint">휴대폰 ISP가 더한 색을 되돌립니다(JPG / 가져온 사진에만 적용)</string>

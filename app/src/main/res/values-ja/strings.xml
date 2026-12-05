@@ -391,8 +391,8 @@ adb logcat の抜粋（任意。PC で adb logcat | findstr FILMCAM を実行し
     <string name="eng_lens_hint">Sonnar がネガに与える柔らかさ（ボディの特性で、フィルムを替えても変わりません）</string>
     <string name="eng_lens_note">0 = オフ（純粋なデジタル画像のシャープさ）· 4 = 既定（ディテール保持）· 8 = わずか · 12 = f/5.6-8 相当 · 20 = はっきり柔らかい · 35 = クリーミー。変更は次の現像から適用されます</string>
     <string name="eng_scan_blur">スキャン柔らかさ</string>
-    <string name="eng_scan_blur_hint">スキャンレンズのピクセル単位の柔らかさ（ボディ属性）。vc120 既定値は 0.3、2.2 にすると以前のボケを再現</string>
-    <string name="eng_scan_blur_note">スタイルに従う = 両方 0.3（vc120 デフォルト、以前 Frontier は 2.2）。0 = オフ · 0.3 推奨（文字が鮮明、フィルムの柔らかさ維持）· 0.5 わずか · 1.0 明らかに柔らかい · 2.2 かなりボケ（手動で再現可能）。スキャンスタイルのみ、次の現像から適用</string>
+    <string name="eng_scan_blur_hint">スキャンレンズのピクセル単位の柔らかさ（ボディ属性）。vc121 既定値は 1.0、0.3 にするとより鮮明、2.2 で以前のボケを再現</string>
+    <string name="eng_scan_blur_note">スタイルに従う = 両方 1.0（vc121 デフォルト、vc120 は 0.3、以前 Frontier は 2.2）。0 = オフ · 0.3 最も鮮明 · 0.5 わずか · 1.0 デフォルト（明らかに柔らかい）· 2.2 かなりボケ（手動で再現可能）。スキャンスタイルのみ、次の現像から適用</string>
     <string name="eng_scan_blur_follow">スタイルに従う（リセット）</string>
     <string name="eng_jpeg_norm">JPEG 入力補正</string>
     <string name="eng_jpeg_norm_hint">スマホの ISP が追加した余分な色を打ち消します（JPG / 読み込みのみ）</string>
