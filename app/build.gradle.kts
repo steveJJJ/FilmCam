@@ -20,7 +20,7 @@ android {
         applicationId = "com.filmcam.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 122
+        versionCode = 123
         versionName = "1.0.0"
     }
 
@@ -64,6 +64,18 @@ android {
         unitTests {
             isReturnDefaultValues = true
         }
+    }
+    // 12-10 Play Console 报错「未能翻译以下语言的内容：ur」。
+    // 根因：AndroidX / Material 自带约 80 种语言的翻译会被一起打进 AAB
+    // （vc122 资源表实测含 ur/ar/fa/hi/iw/… 共 80 个 values-* 配置），Play 据此判定
+    // 应用「支持」这些语言，而我们的应用字符串只有 8 套译文 → 判定未翻译、卡发布。
+    // 只保留真正翻译过的语言；其余语言的用户回落到默认（简体中文）。
+    // 勿删 zh-rTW / zh-rHK：繁体是独立译文，语言码 "zh" 不保证覆盖地区变体。
+    androidResources {
+        localeFilters += setOf(
+            "zh", "zh-rTW", "zh-rHK",
+            "en", "ja", "ko", "sw", "tr"
+        )
     }
 }
 
