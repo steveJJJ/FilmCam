@@ -84,6 +84,9 @@ Memory available: %10$d MB / %11$d MB total
     <string name="style_noritsu">Noritsu scan</string>
     <string name="set_color">Colour strength</string>
     <string name="set_raw">RAW negative</string>
+    <string name="set_center_ae">Center-weighted metering</string>
+    <string name="set_center_ae_on">On</string>
+    <string name="set_center_ae_off">Off</string>
     <string name="set_flash">External flash</string>
     <string name="set_flash_none">Not paired</string>
     <string name="set_flash_multi">%1$d paired</string>
@@ -121,6 +124,7 @@ Memory available: %10$d MB / %11$d MB total
         <item>@string/set_quality</item>
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
+        <item>@string/set_center_ae</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -132,6 +136,7 @@ Memory available: %10$d MB / %11$d MB total
         <item>Full = original resolution, slower; Standard ≈ 12 MP, ~3x faster</item>
         <item>Undo the extra colour added by the phone ISP: Standard / Soft / Original. JPG and imports only; RAW is untouched. Fine-tune 0-100% in the engineering console</item>
         <item>Save a RAW negative (DNG) with each shot; developing bypasses the phone ISP for truer detail and grain. Falls back to JPEG on unsupported devices; same switch as the engineering console</item>
+        <item>Meter the central area when you have not tapped, so backlight and large dark areas no longer push the exposure too high. Off = full-frame average (default)</item>
         <item>View, copy or delete paired external flashes; import a shared profile or teach the app a new light</item>
         <item>Nameplate and licenses</item>
     </string-array>

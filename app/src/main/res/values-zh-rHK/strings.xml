@@ -92,6 +92,9 @@ App 版本：%1$s (%2$d)
     <string name="style_noritsu">Noritsu 掃描</string>
     <string name="set_color">色彩濃度</string>
     <string name="set_raw">RAW 底片</string>
+    <string name="set_center_ae">中心重點測光</string>
+    <string name="set_center_ae_on">開</string>
+    <string name="set_center_ae_off">關</string>
     <string name="set_flash">外閃燈管理</string>
     <string name="set_flash_none">未配對</string>
     <string name="set_flash_multi">%1$d 台</string>
@@ -129,6 +132,7 @@ App 版本：%1$s (%2$d)
         <item>@string/set_quality</item>
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
+        <item>@string/set_center_ae</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -140,6 +144,7 @@ App 版本：%1$s (%2$d)
         <item>完整＝原始解析度，慢；標準≈1200 萬畫素，快約 3 倍</item>
         <item>退掉手機 ISP 多加的那層色彩：標準 / 淡 / 原始，僅 JPG 與匯入照片，RAW 不變；工程控制台可微調 0–100%</item>
         <item>拍攝時同時儲存 RAW 底片（DNG），沖洗繞過手機 ISP，細節與顆粒更接近真實底片；本機不支援時自動回落 JPEG，工程控制台同款開關</item>
+        <item>未點螢幕時按畫面中心區域測光，逆光與大暗部不再被暗部帶偏過曝；關掉為全畫面平均測光（預設）</item>
         <item>檢視、複製或刪除已配對的外置閃光燈；匯入別人的檔案，或自學習配一盞新燈</item>
         <item>機身銘牌與授權</item>
     </string-array>

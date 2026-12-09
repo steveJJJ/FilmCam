@@ -1061,6 +1061,20 @@ class Camera2Controller(private val context: Context) {
     @Volatile private var lastAeSec = 0f
     @Volatile private var lastAeIso = 0
 
+    /**
+     * 是否已经拿到过 AE 收敛（CONVERGED / LOCKED）的读数。
+     *
+     * 12-06：慢门 / 直闪 / TTL 之前都无条件吃 `lastAeSec/lastAeIso`，AE 还在
+     * SEARCHING 时也照取 —— 场景一变就用半路的读数做决策，这就是「每次可能过曝」
+     * 的随机性来源。现在只在收敛时更新（与 [aeBaselineSec] 同口径）；
+     * **但从未收敛过的设备必须照旧写入**，否则读数恒为 0 会让慢门与直闪锁曝光
+     * 整个失效 —— 这个兜底不能省。
+     */
+    @Volatile private var hasConvergedAe = false
+
+    /** 传感器 active array（中心重点测光区域要用；读不到就不下发测光区）。 */
+    @Volatile private var sensorActive: android.graphics.Rect? = null
+
     // ---- 外置闪光「相机侧闭环 TTL」（2026-11-19）----
     // A2 的 BLE 接口没有可用的功率控制（A1 帧只有开/关、TC 增量帧会让它熄火），
     // 闪光当量只能靠 ISO 调。做法：按下快门先拍一张测光帧（同快门、低 ISO、照常
@@ -1725,6 +1739,10 @@ class Camera2Controller(private val context: Context) {
         chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)?.let { r ->
             if (r.upper > r.lower) aeCompRange = r.lower..r.upper
         }
+
+        // 中心重点测光（12-06）要用 active array；读不到就不下发测光区，
+        // 行为退回 HAL 默认全画面平均，不会比修复前更差。
+        sensorActive = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
 
         // 设备有没有真闪光灯：没有的话 HAL 闪光模式无效，退回手电筒顶一下的老办法
         hasFlashUnit = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
@@ -3873,10 +3891,57 @@ class Camera2Controller(private val context: Context) {
                 builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
             }
         }
+        // 12-06 中心重点测光：**未点屏**时下发中心测光区（点屏后以用户点的区域为准）。
+        // 取证：未点屏时完全不设 CONTROL_AE_REGIONS → HAL 全画面平均，逆光/大暗部
+        // 场景被暗部拉低平均、把曝光推过头，RAW 高光直接顶到白位（6 帧 0 档 p50
+        // 已 201~216 且增益斜率塌陷，冲洗端任何负增益都压不动）—— 这就是「点屏才准」。
+        // 12-10：开关搬到机身设置面板、**默认关**（保持 vc121 行为，用户按需开启）。
+        // 手动曝光（AE_OFF）时这条不生效，无害。
+        if (afRegion == null && centerAeEnabled()) {
+            sensorActive?.let { a ->
+                MeteringRegions.centerWeighted(a.left, a.top, a.width(), a.height())?.let { r ->
+                    runCatching {
+                        builder.set(
+                            CaptureRequest.CONTROL_AE_REGIONS,
+                            arrayOf(
+                                android.hardware.camera2.params.MeteringRectangle(
+                                    r[0], r[1], r[2], r[3], MeteringRegions.WEIGHT_MAX
+                                )
+                            )
+                        )
+                    }.onFailure { android.util.Log.w("Camera2", "中心重点测光下发失败，保持 HAL 默认", it) }
+                }
+            }
+        }
         // 复刻 T3 35mm 视角：主摄裁切（需 Android 11+，S25 Ultra 支持）
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio)
         }
+    }
+
+    /**
+     * 中心重点测光开关（12-10 起从工程控制台搬到**机身设置面板**，**默认关**）。
+     *
+     * 12-06 首版默认开（当时只放在工程控制台），12-10 用户拍板：开关进设置面板、
+     * 默认关闭 —— 保持 vc121 的全画面平均测光行为，由用户按需开启。
+     * 关掉即完全不设 CONTROL_AE_REGIONS。读取失败按关处理（默认即关）。
+     */
+    private fun centerAeEnabled(): Boolean = runCatching {
+        context.getSharedPreferences("filmcam", Context.MODE_PRIVATE)
+            .getBoolean("filmcam_dev_center_ae", false)
+    }.getOrDefault(false)
+
+    /**
+     * 设置面板拨动测光开关后立即生效：重下发预览请求（`applyManualSettings`
+     * 每次都重读 prefs，所以这里只需要触发一次重建）。
+     */
+    fun refreshMetering() {
+        runCatching {
+            previewRequestBuilder?.let {
+                applyManualSettings(it)
+                captureSession?.setRepeatingRequest(it.build(), previewMetaCallback, backgroundHandler)
+            }
+        }.onFailure { android.util.Log.w("Camera2", "刷新测光设置失败", it) }
     }
 
     /**
@@ -4073,16 +4138,26 @@ class Camera2Controller(private val context: Context) {
                 reportFlashState()
             }
             if (exposureSec > 0f && isoAe > 0) {
-                lastAeSec = exposureSec
-                lastAeIso = isoAe
+                val converged =
+                    aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED ||
+                        aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
+                // 12-06：只在 AE 收敛时更新「慢门 / 直闪 / TTL 共用的那一对读数」。
+                // 之前无条件写入，AE 还在 SEARCHING（场景刚变、点屏后重测光）时
+                // 慢门决策就吃半路读数 —— 这正是「每次可能过曝」的随机性来源。
+                // 兜底：设备从未报过收敛时照旧写入，否则读数恒 0 会让慢门与直闪
+                // 锁曝光整个失效。FLASH_REQUIRED 刻意不算收敛（预闪期会把环境
+                // 基线污染成闪光峰值，与 aeBaseline 的口径保持一致）。
+                if (converged || !hasConvergedAe) {
+                    lastAeSec = exposureSec
+                    lastAeIso = isoAe
+                    if (converged) hasConvergedAe = true
+                }
                 // 方案③：预闪窗口内预览流回调同样采样（最小乘积 = 闪光测光）
                 if (precapturePending) recordTtlSample(isoAe, exposureSec)
                 // 外置闪光的「环境光基线」只在 AE 收敛时更新。灯一闪 AE 会立刻
                 // 进 SEARCHING（真机 01:15 那张 aeState=1），基线就停在闪光前的
                 // 读数，不会被闪光峰值污染 —— 这是黑片修复的关键。
-                if (aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED ||
-                    aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
-                ) {
+                if (converged) {
                     if (aeBaselineIso <= 0) {
                         aeBaselineSec = exposureSec
                         aeBaselineIso = isoAe

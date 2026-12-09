@@ -869,8 +869,23 @@ object SpektraProcessor {
      * p99=241；gain=4 时仅 1.1% 像素饱和、gain=8 就 26%。上限取 +2EV
      * （gain 4），足够覆盖 v34 用 `print_exposure` 0.83→0.33 那档提亮量。
      * `exposure_compensation_ev` 已实测无效（±1EV 影像 p50 35→36），不再使用。
+     *
+     * ⚠️ v40 长期只有正档，是「成片过曝」层 1 的根因（12-06 取证）：
+     * 正式包 315 帧里 31 帧（9.8%）的 **0 档 p50 已经高于目标**，却没有任何
+     * 负档可压，`interpolateIspGuideEv` 只能退化成「取最接近档」= 0.0，
+     * 成片偏亮中位 19.3 点。判据是硬的：`chosenGainEV == 0.0` 的帧数与
+     * 「0 档已超目标」的帧数 **31 = 31 完全重合** —— 0 档不是恰好最优，
+     * 是「需要负增益但没有」。
+     *
+     * 负档取值来自同一批取证：追平目标所需负增益中位 **-0.52 EV**（正式包）/
+     * **-0.70 EV**（leaktest 逆光集），最深 **-1.39 EV**。取 [-1.3, -0.7]
+     * 覆盖到最深需求，再深没有样本支持；回放模拟可追平 77%（正式包）~94%（leaktest）。
+     *
+     * 负增益在 DNG 线性 Bayer 上就是 `black+(v-black)*2^EV`，压暗不损失高光，
+     * 只损失暗部量化精度 —— 方向与「救回过曝」一致，没有引擎拒参风险
+     * （v34 那条「不能 < −0.5」的禁令只针对 print_exposure 印相层，与本档无关）。
      */
-    val ISP_GUIDE_GAIN_EVS = doubleArrayOf(0.0, 0.7, 1.3, 2.0)
+    val ISP_GUIDE_GAIN_EVS = doubleArrayOf(-1.3, -0.7, 0.0, 0.7, 1.3, 2.0)
 
     /** 固定放大机曝光 + 关引擎自动曝光；输入曝光由 DNG 像素承载。 */
     internal fun withFixedPrintExposure(baseJson: String): String = mergeParams(
@@ -1019,6 +1034,32 @@ object SpektraProcessor {
         }
         return sorted.minByOrNull { kotlin.math.abs(it.p50 - targetP50) }?.ev
     }
+
+    /**
+     * 传感器高光饱和判定（12-06 取证的层 2）—— **只用于诊断告警，不改成像**。
+     *
+     * 判据来自 315 帧真实数据里那 6 帧「负增益也压不动」的样本：
+     * 0 档 p50 已经 201~216（正常帧 0 档 p50 远低于此），且 0→正档的 p50 斜率
+     * 只有 0~20 点/EV（正常帧 30~50 点/EV）。斜率塌陷说明像素已经顶到白位
+     * 附近，再加增益也没响应 —— 这时 RAW 里的高光信息**已经不存在**，
+     * 冲洗端任何补偿都救不回来，只能靠拍摄端测光（中心重点测光 / 负 EV）。
+     *
+     * 阈值刻意偏保守：宁可漏报，也不要把正常高调帧误报成饱和。
+     */
+    internal fun isSensorSaturated(points: List<IspGuidePoint>): Boolean {
+        val zero = points.firstOrNull { kotlin.math.abs(it.ev) < 1e-6 } ?: return false
+        if (zero.p50 < SATURATED_P50_FLOOR) return false
+        val top = points.maxByOrNull { it.ev } ?: return false
+        if (top.ev - zero.ev < 0.5) return false   // 没有足够的正档跨度，无从谈斜率
+        val slope = (top.p50 - zero.p50) / (top.ev - zero.ev)
+        return slope < SATURATED_SLOPE_CEIL
+    }
+
+    /** 0 档 p50 超过这个值才可能是饱和（正常帧 0 档 p50 在 100 上下）。 */
+    internal const val SATURATED_P50_FLOOR = 180.0
+
+    /** 0→最高正档的 p50 斜率低于这个值（点/EV）即视为增益无响应。 */
+    internal const val SATURATED_SLOPE_CEIL = 25.0
 
     /**
      * 插值失败时的兜底：选与目标分位最接近的一档。p50 权重高（中灰落点），

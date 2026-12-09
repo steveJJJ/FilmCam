@@ -98,6 +98,9 @@ Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve 
     <string name="style_noritsu">Noritsu tarama</string>
     <string name="set_color">Renk yoğunluğu</string>
     <string name="set_raw">RAW negatif</string>
+    <string name="set_center_ae">Merkez ağırlıklı ölçüm</string>
+    <string name="set_center_ae_on">Açık</string>
+    <string name="set_center_ae_off">Kapalı</string>
     <string name="set_flash">Harici flaş yönetimi</string>
     <string name="set_flash_none">Eşleştirilmedi</string>
     <string name="set_flash_multi">%1$d adet</string>
@@ -135,6 +138,7 @@ Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve 
         <item>@string/set_quality</item>
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
+        <item>@string/set_center_ae</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -146,6 +150,7 @@ Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve 
         <item>Tam = orijinal çözünürlük, yavaş; Standart ≈ 12 megapiksel, yaklaşık 3 kat hızlı</item>
         <item>Telefon ISP\'sinin eklediği renk katmanını kaldırın: Standart / Soluk / Orijinal, yalnızca JPG ve içe aktarılan fotoğraflar, RAW değişmez; mühendislik konsolunda 0–100% ince ayar</item>
         <item>Çekim sırasında RAW negatif de kaydedilir (DNG), geliştirme telefon ISP\'sini atlar, ayrıntı ve granür gerçek negatife daha yakın; desteklenmiyorsa otomatik JPEG\'e düşer, mühendislik konsolunda aynı anahtar</item>
+        <item>Ekrana dokunmadan çekimde merkez alanı ölçer; arkadan aydınlatma ve geniş karanlık alanlar pozlamayı fazla açmasın. Kapalı = tam kare ortalaması (varsayılan)</item>
         <item>Eşleştirilmiş harici flaşı görüntüleyin, kopyalayın veya silin; başkasının profilini içe aktarın veya yeni bir flaşı kendiliğinden öğrenerek eşleştirin</item>
         <item>Gövde plakası ve lisanslar</item>
     </string-array>

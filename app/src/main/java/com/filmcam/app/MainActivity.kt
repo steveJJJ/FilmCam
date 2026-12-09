@@ -1449,7 +1449,7 @@ class MainActivity : AppCompatActivity() {
         val rows = intArrayOf(
             R.id.rowSetBody, R.id.rowSetHaptic,
             R.id.rowSetWb, R.id.rowSetLanguage, R.id.rowSetQuality,
-            R.id.rowSetColor, R.id.rowSetRaw,
+            R.id.rowSetColor, R.id.rowSetRaw, R.id.rowSetCenterAe,
             R.id.rowSetFlash, R.id.rowSetAbout
         )
         val theme = com.filmcam.app.ui.BodyTheme
@@ -1541,6 +1541,13 @@ class MainActivity : AppCompatActivity() {
             value(R.id.rowSetQuality).setTextWithRoll(qualityName())
             value(R.id.rowSetColor).setTextWithRoll(colorStrengthName())
             value(R.id.rowSetRaw).setTextWithRoll(rawSettingName())
+            // 12-10 中心重点测光：从工程师控制台搬来，**默认关**（保持 vc121 的全画面平均）
+            value(R.id.rowSetCenterAe).setTextWithRoll(
+                if (getSharedPreferences("filmcam", MODE_PRIVATE)
+                        .getBoolean("filmcam_dev_center_ae", false)
+                ) getString(R.string.set_center_ae_on)
+                else getString(R.string.set_center_ae_off)
+            )
             // v86：外闪灯管理行的读数 = 已配对档案状态（灯名 / 台数 / 未配对），
             // 和面板其它行一样「不点进去就能读到当前值」。
             value(R.id.rowSetFlash).setTextWithRoll(runCatching {
@@ -1665,6 +1672,16 @@ class MainActivity : AppCompatActivity() {
             getSharedPreferences("filmcam", MODE_PRIVATE)
                 .edit().putBoolean("filmcam_dev_raw", rawNegativeEnabled).apply()
             cameraController?.rawNegativeEnabled = rawNegativeEnabled
+            refreshValues()
+        }
+        row(R.id.rowSetCenterAe).hapticClick {
+            // 12-10 中心重点测光：未点屏时按画面中心区域测光，逆光/大暗部不再被暗部
+            // 带偏过曝。默认关（= vc121 的全画面平均）。就地翻转并立即重下发预览请求，
+            // 所见即所得；与工程师控制台同键（filmcam_dev_center_ae）。
+            val sp = getSharedPreferences("filmcam", MODE_PRIVATE)
+            val on = !sp.getBoolean("filmcam_dev_center_ae", false)
+            sp.edit().putBoolean("filmcam_dev_center_ae", on).apply()
+            cameraController?.refreshMetering()
             refreshValues()
         }
         row(R.id.rowSetFlash).hapticClick {

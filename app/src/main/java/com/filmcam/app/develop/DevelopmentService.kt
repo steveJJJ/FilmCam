@@ -1213,7 +1213,11 @@ class DevelopmentService : Service() {
         val baseGainEv = if (importedRaw) {
             FilmStockMapper.RAW_IMPORT_BASE_EV.toDouble()
         } else ispGainEv ?: 0.0
-        val totalGainEv = (baseGainEv + userInputEv).coerceIn(-1.5, 2.5)
+        // 下限 12-06 从 -1.5 放宽到 -3.0：ISP 引导新增负档（最深 -1.3）后，
+        // 用户旋钮（±1.8）叠加会被旧下限吞掉 —— 引导 -1.3 + 旋钮 -0.5 实际只生效
+        // -1.5，旋钮等于半失效。压暗只是线性增益、没有引擎拒参风险（v34 那条禁令
+        // 只针对 print_exposure 印相层），与 withIspGuidedExposure 的 ±3 钳同口径。
+        val totalGainEv = (baseGainEv + userInputEv).coerceIn(-3.0, 2.5)
         // 只要输入层承载了曝光（引导成功 / 导入 / 用户拖过旋钮），就必须关掉引擎的
         // 自动打试条：否则 auto_exposure 会把输入层的补偿重新归一回去，旋钮等于无效。
         val lockPrint = importedRaw || ispGainEv != null || kotlin.math.abs(userInputEv) > 1e-3
@@ -1470,36 +1474,53 @@ class DevelopmentService : Service() {
 
         val outDir = File(cacheDir, "isp_guide").apply { runCatching { mkdirs() } }
         val gains = SpektraProcessor.ISP_GUIDE_GAIN_EVS
-        // v40：所有档参数完全相同（固定 print_exposure），差别只在 DNG 输入曝光
-        val paramJsons = gains.map { SpektraProcessor.withFixedPrintExposure(baseJson) }
-        val outFiles = gains.map { File(outDir, "g_$it.jpg") }
-        val dims = SpektraProcessor.renderIspGuideBatch(
-            applicationContext, dngPath, paramJsons,
-            outFiles.map { it.absolutePath }, 320, zoomRatio, gains.toList()
-        )
         val points = ArrayList<SpektraProcessor.IspGuidePoint>()
         val report = StringBuilder(
             "帧$index rawTarget p50=${rawTarget.first} p90=${rawTarget.second} " +
                 "clamped=${target.first}/${target.second}\n"
         )
-        gains.forEachIndexed { i, ev ->
-            val out = outFiles[i]
-            val hist = if (dims.getOrNull(i) != null && out.exists()) {
-                runCatching { jpegHistogram(out) }.getOrNull()
-            } else null
-            if (hist == null) {
-                report.append("  gainEV=$ev FAIL\n")
-            } else {
-                val st = SpektraProcessor.luminancePercentiles(hist)
-                points.add(SpektraProcessor.IspGuidePoint(ev, st.first, st.second))
-                report.append("  gainEV=$ev p50=${st.first} p90=${st.second}\n")
+        // v40：所有档参数完全相同（固定 print_exposure），差别只在 DNG 输入曝光
+        fun renderBatch(batch: List<Double>) {
+            if (batch.isEmpty()) return
+            val outs = batch.map { File(outDir, "g_$it.jpg") }
+            val dims = SpektraProcessor.renderIspGuideBatch(
+                applicationContext, dngPath,
+                batch.map { SpektraProcessor.withFixedPrintExposure(baseJson) },
+                outs.map { it.absolutePath }, 320, zoomRatio, batch
+            )
+            batch.forEachIndexed { i, ev ->
+                val out = outs[i]
+                val hist = if (dims.getOrNull(i) != null && out.exists()) {
+                    runCatching { jpegHistogram(out) }.getOrNull()
+                } else null
+                if (hist == null) {
+                    report.append("  gainEV=$ev FAIL\n")
+                } else {
+                    val st = SpektraProcessor.luminancePercentiles(hist)
+                    points.add(SpektraProcessor.IspGuidePoint(ev, st.first, st.second))
+                    report.append("  gainEV=$ev p50=${st.first} p90=${st.second}\n")
+                }
+                runCatching { out.delete() }
             }
-            runCatching { out.delete() }
+        }
+        // 第一批：0 档与正档 —— 这就是 vc121 的全部行为，绝大多数帧到此为止。
+        renderBatch(gains.filter { it >= 0.0 })
+        // 12-06：只有「0 档 p50 已经高于目标」才追加负档。需要负增益的帧是少数
+        // （正式包 315 帧里 31 帧 = 9.8%），每多渲一档都要多拷一份 25MB DNG 工作副本，
+        // 让所有帧都多花 50% 定标时间不划算。0 档缺失（渲染失败）时不追加，
+        // 行为与 vc121 完全一致。
+        val zeroP50 = points.firstOrNull { kotlin.math.abs(it.ev) < 1e-6 }?.p50
+        if (zeroP50 != null && zeroP50 > target.first) {
+            renderBatch(gains.filter { it < 0.0 })
         }
         // 相邻档按 p50 线性插值出精确 EV，超范围才退回离散选优
         val chosen = SpektraProcessor.interpolateIspGuideEv(target.first, points)
             ?: SpektraProcessor.pickIspGuideEv(target, points)
+        // 12-06 层 2：0 档已顶到白位且增益无响应 = 传感器饱和，冲洗端救不回来。
+        // 只标记不改成像 —— 让这类帧在报告里可查（真正修复在拍摄端测光）。
+        val saturated = SpektraProcessor.isSensorSaturated(points)
         report.append("  chosenGainEV=${chosen ?: "NONE 回落 v32"}\n")
+        if (saturated) report.append("  SATURATED 传感器高光饱和：本帧冲洗端无法追回\n")
         runCatching {
             getExternalFilesDir(null)?.let {
                 File(it, "isp_guide_report.txt").appendText(report.toString())
@@ -1508,7 +1529,7 @@ class DevelopmentService : Service() {
         Log.i(
             TAG,
             "ISP 曝光定标 帧$index target p50/p90=${target.first}/${target.second} " +
-                "候选=${points.size} 选中=$chosen"
+                "候选=${points.size} 选中=$chosen" + if (saturated) " · SATURATED" else ""
         )
         return chosen
     }

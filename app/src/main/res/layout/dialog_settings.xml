@@ -168,6 +168,13 @@
 
                 <View style="@style/AboutSpecDivider" />
 
+                <!-- 12-10：中心重点测光，从工程师控制台搬到这里（默认关，就地翻转） -->
+                <include
+                    android:id="@+id/rowSetCenterAe"
+                    layout="@layout/item_setting_row" />
+
+                <View style="@style/AboutSpecDivider" />
+
                 <!-- v86：外闪灯管理。长按「闪」字太隐蔽，设置面板给一个可见入口；
                      右侧读数直接刻出已配对的灯名 / 档案数，点进去是向导的管理模式 -->
                 <include

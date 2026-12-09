@@ -92,6 +92,9 @@ adb logcat 조각(선택. PC에서 adb logcat | findstr FILMCAM을 실행한 뒤
     <string name="style_noritsu">Noritsu 스캔</string>
     <string name="set_color">색 농도</string>
     <string name="set_raw">RAW 네거티브</string>
+    <string name="set_center_ae">중앙 중점 측광</string>
+    <string name="set_center_ae_on">켜짐</string>
+    <string name="set_center_ae_off">꺼짐</string>
     <string name="set_flash">외장 플래시 관리</string>
     <string name="set_flash_none">페어링 안 됨</string>
     <string name="set_flash_multi">%1$d개</string>
@@ -129,6 +132,7 @@ adb logcat 조각(선택. PC에서 adb logcat | findstr FILMCAM을 실행한 뒤
         <item>@string/set_quality</item>
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
+        <item>@string/set_center_ae</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -140,6 +144,7 @@ adb logcat 조각(선택. PC에서 adb logcat | findstr FILMCAM을 실행한 뒤
         <item>전체 = 원본 해상도, 느림; 표준 ≈ 1200만 화소, 약 3배 빠름</item>
         <item>휴대폰 ISP가 더한 색을 되돌립니다: 표준 / 연하게 / 원본. JPG와 가져온 사진에만 적용되며 RAW는 변경되지 않습니다. 엔지니어링 콘솔에서 0~100%로 세부 조정할 수 있습니다.</item>
         <item>촬영 시 RAW 네거티브(DNG)를 함께 저장하고, 현상할 때 휴대폰 ISP를 우회해 디테일과 그레인이 실제 필름에 더 가까워집니다. 기기가 지원하지 않으면 자동으로 JPEG로 되돌아갑니다. 엔지니어링 콘솔의 스위치와 동일합니다.</item>
+        <item>화면을 탭하지 않았을 때 중앙 영역으로 측광하여 역광이나 넓은 어두운 영역에서 노출이 과하게 밝아지는 것을 막습니다. 끄면 전체 화면 평균(기본값)</item>
         <item>페어링된 외장 플래시를 확인, 복사 또는 삭제하고, 다른 사람의 프로필을 가져오거나 새 조명을 셀프러닝으로 페어링합니다.</item>
         <item>바디 명판과 라이선스</item>
     </string-array>

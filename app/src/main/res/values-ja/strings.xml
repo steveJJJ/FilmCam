@@ -92,6 +92,9 @@ adb logcat の抜粋（任意。PC で adb logcat | findstr FILMCAM を実行し
     <string name="style_noritsu">Noritsu スキャン</string>
     <string name="set_color">色の濃さ</string>
     <string name="set_raw">RAW ネガ</string>
+    <string name="set_center_ae">中央重点測光</string>
+    <string name="set_center_ae_on">オン</string>
+    <string name="set_center_ae_off">オフ</string>
     <string name="set_flash">外置フラッシュ管理</string>
     <string name="set_flash_none">未ペアリング</string>
     <string name="set_flash_multi">%1$d 台</string>
@@ -129,6 +132,7 @@ adb logcat の抜粋（任意。PC で adb logcat | findstr FILMCAM を実行し
         <item>@string/set_quality</item>
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
+        <item>@string/set_center_ae</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -140,6 +144,7 @@ adb logcat の抜粋（任意。PC で adb logcat | findstr FILMCAM を実行し
         <item>フル＝元の解像度、遅い。標準≈1200 万画素、約 3 倍速い</item>
         <item>スマホの ISP が追加した余分な色を打ち消します：標準 / 淡 / オリジナル。JPG と読み込み写真のみ、RAW は変更なし。エンジニアリングコンソールで 0～100% を細かく調整できます</item>
         <item>撮影時に RAW ネガ（DNG）も同時保存し、現像はスマホの ISP をバイパスするため、ディテールと粒状感が実際のフィルムに近づきます。非対応端末では自動的に JPEG にフォールバックします。エンジニアリングコンソールと同じスイッチです</item>
+        <item>タップしていないときは画面中央で測光し、逆光や広い暗部で露出が押し上げられるのを防ぎます。オフは全画面平均（既定）</item>
         <item>ペアリング済みの外置フラッシュを表示・コピー・削除できます。共有されたプロファイルを読み込んだり、新しい灯を自動学習でペアリングしたりできます</item>
         <item>ボディの名板とライセンス</item>
     </string-array>
