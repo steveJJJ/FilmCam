@@ -17,5 +17,9 @@
             android:name="com.filmcam.app.debug.RawSharpnessProbeActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity
+            android:name="com.filmcam.app.debug.FilmAbProbeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
     </application>
 </manifest>

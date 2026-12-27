@@ -1005,9 +1005,16 @@ object SpektraProcessor {
     /**
      * 目标分位钳制。同帧 ISP JPEG 自己也会过曝（v33 #2 target p50=202.8 /
      * p90=255.6，照抄就把成片推成全白），不能无脑相信设备参考。
+     *
+     * 12-27 过曝复核：上限由 p50≤150 / p90≤230 收紧到 **p50≤130 / p90≤200**。
+     * 依据是真机 105 帧 `isp_guide_report.txt`：最近 12 帧有 9 帧被 150 钳住，
+     * 按实测候选曲线回放，目标改 130 后这 9 帧各多拉 −0.29~−0.32 EV，
+     * 引导图 p50 150→130、p90 186~213→170~211；全部 105 帧所选 EV 仍落在
+     * [-1.3, 2.0] 候选范围内，无需扩档。配合 `scanner_white_correction=true`
+     * 抬白点 +9 灰阶（不抬中灰），把挤在 200–216 的高光拉开而不是压死。
      */
     internal fun clampIspTarget(p50: Double, p90: Double): Pair<Double, Double> =
-        p50.coerceIn(40.0, 150.0) to p90.coerceIn(100.0, 230.0)
+        p50.coerceIn(40.0, 130.0) to p90.coerceIn(100.0, 200.0)
 
     /**
      * 相邻两档之间按 p50 线性插值求精确 ΔEV —— v33 只选离散档是死黑/过曝片的

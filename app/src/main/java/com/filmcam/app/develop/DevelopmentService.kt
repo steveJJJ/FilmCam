@@ -22,6 +22,7 @@ import android.util.Log
 import app.spektralab.engine.EngineResources
 import app.spektralab.engine.FilmStockMapper
 import app.spektralab.engine.FrameBorderLock
+import app.spektralab.engine.SilverGrainInjector
 import app.spektralab.engine.SpektraProcessor
 import com.filmcam.app.DefaultSettings
 import com.filmcam.app.GalleryActivity
@@ -1281,6 +1282,23 @@ class DevelopmentService : Service() {
             // v40：确定性固定色表恢复印刷字颜色（不依赖 CDF / 参考图 / 统计）
             runCatching { applyFrameBorderLock(bmp, finalParamsJson, index) }
                 .onFailure { Log.w(TAG, "片框颜色恢复异常（不影响冲洗）", it) }
+            // 12-27 AB-B 标定（用户拍板光晕 1.5 + 末端银盐颗粒 sigma 7.5）：
+            // 片框校色后、旋转前注入亮度相关银盐颗粒，坐标系与 FrameBorderLock 一致，
+            // 135 片框齿孔带由 skipFrameBand 排除；母片模式留干净原片。
+            runCatching {
+                val sigma = FilmStockMapper.readSilverGrainSigma(applicationContext, roll.filmStockId)
+                if (!motherMode && sigma > 0f) {
+                    val zoom = runCatching { com.filmcam.app.film.ShotMeta.fromJson(shotJson)?.zoom }.getOrNull() ?: 0f
+                    val (tw, th) = RawUpscaler.targetSize(bmp.width, bmp.height, zoom)
+                    val finalLongEdge = maxOf(tw, th)
+                    val frameOn = FrameBorderLock.shouldApply(finalParamsJson, false)
+                    val changed = SilverGrainInjector.apply(
+                        bmp, sigma, finalLongEdge = finalLongEdge, skipFrameBand = frameOn
+                    )
+                    Log.d(TAG, "帧 $index [RAW] 末端银盐颗粒 sigma=$sigma " +
+                        "团簇=${SilverGrainInjector.clusterFor(finalLongEdge)} 改动像素=$changed")
+                }
+            }.onFailure { Log.w(TAG, "末端银盐颗粒异常（不影响冲洗）", it) }
             // 方向启发式：引擎的 LibRaw 解码多半不应用 DNG 的方向标签——
             // 竖拍（rotation 90/270）而输出是横的 → 按帧记录旋转；输出已是竖的 = 引擎转过了
             if ((rotation == 90 || rotation == 270) && bmp.width > bmp.height) {

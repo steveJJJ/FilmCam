@@ -249,10 +249,14 @@ class FilmStockMapperTest {
     }
 
     @Test
-    fun `CineStill 800T 默认 halation 收紧其它胶卷不变`() {
-        // 11-29 实拍/真机标定：引擎默认 1.0 的红晕半径约为实拍参考的两倍，
-        // 只把 800T 默认收到 0.30；用户显式调过的 prefs 仍可覆盖。
+    fun `按卷 halation 默认 800T 收紧 Gold 200 恢复其它不变`() {
+        // 11-29 实拍标定：800T 引擎默认 1.0 的红晕半径约为实拍参考的两倍，收到 0.30。
+        // 12-27 AB-B 标定：darktable 手册写明 Gold 200 / UltraMax 400 的 halation 约为
+        // Portra / Ektar / Vision3 的 5 倍，而 App 此前统一下发 1.0 把它压掉了，恢复 1.5。
+        // 用户显式调过的 prefs 仍可覆盖。
         assertEquals(0.30f, FilmStockMapper.defaultHalationAmount("cinestill_800t"), 1e-6f)
+        assertEquals(1.5f, FilmStockMapper.defaultHalationAmount("kodak_gold_200"), 1e-6f)
+        assertEquals(1.5f, FilmStockMapper.defaultHalationAmount("kodak_ultramax_400"), 1e-6f)
         assertEquals(1.0f, FilmStockMapper.defaultHalationAmount("kodak_portra_400"), 1e-6f)
         assertEquals(1.0f, FilmStockMapper.defaultHalationAmount("kodak_vision3_500t"), 1e-6f)
 

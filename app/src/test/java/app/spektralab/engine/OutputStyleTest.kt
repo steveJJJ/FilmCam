@@ -82,6 +82,7 @@ class OutputStyleTest {
         val o = json(FilmStockMapper.OutputStyle.PRINT)
         assertFalse("印相档不该加 scan_film", o.optBoolean("scan_film", false))
         assertFalse(o.has("scanner_lens_blur"))
+        assertFalse(o.has("scanner_white_correction"))
         assertFalse(o.has("contrast_mask_active"))
         assertFalse(o.has("scene_latitude_active"))
         // 印相档必须带相纸，否则放大机那段没有介质
@@ -186,8 +187,10 @@ class OutputStyleTest {
             assertTrue("$style 完整档应带层间效应", full.has("dir_couplers_amount"))
             assertFalse("$style 保守档不带滤色片", safe.has("y_filter_shift"))
             assertFalse("$style 保守档不带 gamma", safe.has("density_curve_gamma"))
-            // 保守档的键 = 印相档 + 扫描仪模糊 / glare / 宽容度
+            // 保守档的键 = 印相档 + 扫描仪模糊 / glare / 白点修正 / 宽容度
             assertTrue(safe.has("scanner_lens_blur"))
+            assertTrue(safe.has("scanner_white_correction"))
+            assertTrue(safe.getBoolean("scanner_white_correction"))
             assertTrue(safe.has("scene_latitude_active"))
         }
     }

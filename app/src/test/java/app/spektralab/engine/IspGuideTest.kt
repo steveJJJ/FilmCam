@@ -205,9 +205,14 @@ class IspGuideTest {
         assertEquals(103.3, normal.first, 1e-9)
         assertEquals(200.0, normal.second, 1e-9)
         // v33 #2：同帧 JPEG 自己全白，照抄就把成片推到 meanL 171
+        // 12-27 收紧到 p50≤130 / p90≤200，主动给高光留余量
         val blown = SpektraProcessor.clampIspTarget(202.8, 255.6)
-        assertEquals(150.0, blown.first, 1e-9)
-        assertEquals(230.0, blown.second, 1e-9)
+        assertEquals(130.0, blown.first, 1e-9)
+        assertEquals(200.0, blown.second, 1e-9)
+        // 真机最近 12 帧里被旧上限 150 钳住的亮帧，新上限给到 130
+        val bright = SpektraProcessor.clampIspTarget(175.8, 212.8)
+        assertEquals(130.0, bright.first, 1e-9)
+        assertEquals(200.0, bright.second, 1e-9)
         val dark = SpektraProcessor.clampIspTarget(12.0, 60.0)
         assertEquals(40.0, dark.first, 1e-9)
         assertEquals(100.0, dark.second, 1e-9)

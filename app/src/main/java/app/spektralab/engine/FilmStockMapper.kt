@@ -552,8 +552,8 @@ object FilmStockMapper {
      *           filmcam_dev_paper_<stockId>（stockId 即引擎 film_stock id，[a-z0-9_]）。
      * 范围钳制：grain/halation 0–2，glare 0–6，exposureEv −1.5–+1.5 EV。
      * 未写过的卷回退到逐卷默认值：halation 走 [defaultHalationAmount]
-     * （CineStill 800T = 0.30，其它 = 1.0），grain/glare/exposure 仍为
-     * DevSettings 默认值（1.0/3.0/0.0/null）。
+     * （CineStill 800T = 0.30，Gold 200 / UltraMax 400 = 1.5，其它 = 1.0），
+     * grain/glare/exposure 仍为 DevSettings 默认值（1.0/3.0/0.0/null）。
      *
      * 旧键 `filmcam_dev_print_exposure_<stockId>` 已废：那个值会同时改片框浓度，
      * 现在曝光整体在输入层做（见 [PRINT_EXPOSURE_LOCKED]），旧值读出来就丢掉。
@@ -1042,9 +1042,33 @@ object FilmStockMapper {
     const val CINESTILL_HALATION_DEFAULT = 0.30f
     const val DEFAULT_HALATION_AMOUNT = 1.0f
 
-    /** 按胶卷取 halation 默认值；只 CineStill 800T 有特殊标定。 */
-    fun defaultHalationAmount(filmStockId: String): Float =
-        if (filmStockId == "cinestill_800t") CINESTILL_HALATION_DEFAULT else DEFAULT_HALATION_AMOUNT
+    /**
+     * Gold 200 / UltraMax 400 的光晕默认强度（12-27 AB-B 同 DNG 标定，用户拍板 1.5）。
+     * darktable 手册明确这两卷的 halation 约为 Portra / Ektar / Vision3 的 5 倍；
+     * 引擎默认就是 1.5，此前 App 对全部胶卷统一下发 1.0，把主力卷最显著的物理特征压掉了。
+     * 高光边缘 10px 环带 R−B：1.0 档 -0.84 → 1.5 档 +1.54 → 2.0 档 +3.84，
+     * 而 p5/p50/p99 全部不动。
+     */
+    const val GOLD_HALATION_DEFAULT = 1.5f
+
+    /** 按胶卷取 halation 默认值；800T / Gold 200 / UltraMax 400 有独立标定。 */
+    fun defaultHalationAmount(filmStockId: String): Float = when (filmStockId) {
+        "cinestill_800t" -> CINESTILL_HALATION_DEFAULT
+        "kodak_gold_200", "kodak_ultramax_400" -> GOLD_HALATION_DEFAULT
+        else -> DEFAULT_HALATION_AMOUNT
+    }
+
+    /**
+     * 末端银盐颗粒强度（全局工程键 `filmcam_dev_silver_grain`，0..12）。
+     * 未设过时按卷取 [SilverGrainInjector.defaultSigma]（Gold 200 / UltraMax 400 = 7.5），
+     * 显式存 0 = 主动关闭，保留引擎原颗粒。用 contains 区分「没设过」与「显式设 0」。
+     */
+    fun readSilverGrainSigma(context: Context, filmStockId: String): Float {
+        val sp = context.getSharedPreferences("filmcam", Context.MODE_PRIVATE)
+        return if (sp.contains("filmcam_dev_silver_grain")) {
+            sp.getFloat("filmcam_dev_silver_grain", 0f).coerceIn(0f, SilverGrainInjector.SIGMA_MAX)
+        } else SilverGrainInjector.defaultSigma(filmStockId)
+    }
 
     /**
      * 直闪帧追加的引擎参数（键-值对，值是 JSON 字面量）。
@@ -1134,6 +1158,10 @@ object FilmStockMapper {
             // 两档风格差异仍由下面的 scene_latitude / 滤色片 / 密度曲线等参数拉开。
             "scanner_lens_blur" to jsonNum(SCAN_BLUR_DEFAULT),
             "glare_active" to "false",
+            // 12-27 同 DNG A/B 实证：真开 scanner_white_correction 后 p99 217→226（+9 灰阶），
+            // p50 反而 −2.2、p5 13.44 不动 —— 只扩高光白点、不抬中灰。
+            // 配合 ISP 引导目标 p50≤130 主动留高光余量，白墙/手掌不再挤在 200–216 窄带。
+            "scanner_white_correction" to "true",
             "scene_latitude_active" to "true",
             "scene_latitude_rolloff" to (if (style == OutputStyle.FRONTIER) "2.6" else "1.8"),
             "scene_latitude_max_lift" to (if (style == OutputStyle.FRONTIER) "3.0" else "1.5"),
