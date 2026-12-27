@@ -47,7 +47,7 @@ class I18nContractTest {
         val s = read("java/com/filmcam/app/ui/AppLocale.kt") ?: return
         listOf("SYSTEM = 0", "ZH = 1", "ZH_TW = 2", "EN = 3", "JA = 4", "KO = 5",
             "MAX_MODE = KO").forEach { assertTrue("缺常量 $it", s.contains(it)) }
-        listOf("\"zh-Hans\"", "\"zh-TW\"", "\"en\"", "\"ja\"", "\"ko\"").forEach {
+        listOf("\"zh-CN\"", "\"zh-TW\"", "\"en\"", "\"ja\"", "\"ko\"").forEach {
             assertTrue("localesFor 缺 $it", s.contains(it))
         }
         assertTrue("跟随系统要按中英日韩与繁体脚本投影",
@@ -110,6 +110,22 @@ class I18nContractTest {
                 assertEquals("$loc/$key 占位符不一致", ph, tph)
             }
         }
+    }
+
+    @Test
+    fun `zh-rCN 简中全量译文与 localeFilters 锁死 防跟随系统回落英文`() {
+        // 12-27 真机回归：vc123 裁掉 zh-rCN 后，资源表只剩 zh-HK/zh-TW，
+        // Android 13+ LocaleManager 匹配不到 zh-Hans-CN → 回落 en，跟随系统与
+        // 简体中文都显示英文。zh-rCN 必须是**全量**译文（否则 Play 报未翻译）。
+        val base = stringsOf("res/values/strings.xml")
+        val cn = stringsOf("res/values-zh-rCN/strings.xml")
+        assertTrue("缺 values-zh-rCN/strings.xml", cn.isNotEmpty())
+        assertEquals("zh-rCN 与简中默认键集合不一致", base.keys, cn.keys)
+        base.forEach { (key, meta) ->
+            assertEquals("zh-rCN/$key 译文与简中不一致", meta.second, cn[key]!!.second)
+        }
+        val gradle = read("../../../app/build.gradle.kts") ?: return
+        assertTrue("localeFilters 必须保留 zh-rCN", gradle.contains("\"zh-rCN\""))
     }
 
     @Test

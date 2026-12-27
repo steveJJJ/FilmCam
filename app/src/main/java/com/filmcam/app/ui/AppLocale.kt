@@ -62,8 +62,14 @@ object AppLocale {
     /** 保留循环接口（兼容旧调用与契约）；新 UI 走 [set] 一次点选。 */
     fun cycle(context: Context): Int = set(context, (mode + 1) % (MAX_MODE + 1))
 
+    /**
+     * 简中必须用 zh-CN 而不是 zh-Hans：vc123 的 localeFilters 裁掉 zh-rCN 后，
+     * 资源表只有 zh-HK/zh-TW，Android 13+ LocaleManager 匹配不到 zh-Hans 就回落
+     * 到 en，导致「点简体中文也不切换」（12-27 真机实锤）。补回 values-zh-rCN
+     * 后，zh-CN 与系统 zh-Hans-CN 都能精确命中简中译文。
+     */
     private fun localesFor(m: Int): LocaleListCompat = when (m) {
-        ZH -> LocaleListCompat.forLanguageTags("zh-Hans")
+        ZH -> LocaleListCompat.forLanguageTags("zh-CN")
         ZH_TW -> LocaleListCompat.forLanguageTags("zh-TW")
         EN -> LocaleListCompat.forLanguageTags("en")
         JA -> LocaleListCompat.forLanguageTags("ja")

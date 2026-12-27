@@ -101,6 +101,10 @@ Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve 
     <string name="set_center_ae">Merkez ağırlıklı ölçüm</string>
     <string name="set_center_ae_on">Açık</string>
     <string name="set_center_ae_off">Kapalı</string>
+    <string name="set_ext_flash">Harici flaş kullan</string>
+    <string name="set_ext_flash_on">Açık</string>
+    <string name="set_ext_flash_off">Kapalı</string>
+    <string name="lcd_notice_ext_flash_off">Harici flaş kapalı — Ayarlar menüsünden açın</string>
     <string name="set_flash">Harici flaş yönetimi</string>
     <string name="set_flash_none">Eşleştirilmedi</string>
     <string name="set_flash_multi">%1$d adet</string>
@@ -139,6 +143,7 @@ Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve 
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
         <item>@string/set_center_ae</item>
+        <item>@string/set_ext_flash</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -146,11 +151,12 @@ Geliştirme motoru kodu GPL-3.0-or-later, film/fotoğraf kağıdı tarifleri ve 
         <item>Siyah titanyum / titanyum gümüş gövde kabuğu</item>
         <item>Film sarma ve tuşların motor gücü</item>
         <item>Bir renk düzeltme filtresi değiştirmek gibidir, çekimden sonra da sabit kalır; üstten görünür vizör yatay kaydırıldığında o kademenin nominal renk sıcaklığı görünür (≈K, ölçüm değildir)</item>
-        <item>Sistemi izle / Basitleştirilmiş Çince / English</item>
+        <item>Sistemi izle / 简体中文 / 繁體中文 / English / 日本語 / 한국어</item>
         <item>Tam = orijinal çözünürlük, yavaş; Standart ≈ 12 megapiksel, yaklaşık 3 kat hızlı</item>
         <item>Telefon ISP\'sinin eklediği renk katmanını kaldırın: Standart / Soluk / Orijinal, yalnızca JPG ve içe aktarılan fotoğraflar, RAW değişmez; mühendislik konsolunda 0–100% ince ayar</item>
         <item>Çekim sırasında RAW negatif de kaydedilir (DNG), geliştirme telefon ISP\'sini atlar, ayrıntı ve granür gerçek negatife daha yakın; desteklenmiyorsa otomatik JPEG\'e düşer, mühendislik konsolunda aynı anahtar</item>
         <item>Ekrana dokunmadan çekimde merkez alanı ölçer; arkadan aydınlatma ve geniş karanlık alanlar pozlamayı fazla açmasın. Kapalı = tam kare ortalaması (varsayılan)</item>
+        <item>Açıldığında flaş tuşu harici flaşa geçebilir; yoksa kapalı bırakın (varsayılan)</item>
         <item>Eşleştirilmiş harici flaşı görüntüleyin, kopyalayın veya silin; başkasının profilini içe aktarın veya yeni bir flaşı kendiliğinden öğrenerek eşleştirin</item>
         <item>Gövde plakası ve lisanslar</item>
     </string-array>

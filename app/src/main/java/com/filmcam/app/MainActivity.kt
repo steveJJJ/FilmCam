@@ -663,8 +663,13 @@ class MainActivity : AppCompatActivity() {
         binding.tvFlashStatus.attachPressFeedback(0.96f)
         // vc86：长按「闪」字进外闪自学习配对向导（单击仍切档，交互不变）。
         // 手动入口：取消不退档；保存了档案则返回时立即重建 BLE 会话。
+        // 12-27：外闪总闸关着时不进向导（没有外闪灯的人不该被推进配对流程），从 LCD 告知。
         binding.tvFlashStatus.setOnLongClickListener {
             com.filmcam.app.ui.Haptics.vibrate(this, 24)
+            if (!extFlashEnabled()) {
+                showLcdNotice(getString(R.string.lcd_notice_ext_flash_off))
+                return@setOnLongClickListener true
+            }
             runCatching {
                 flashPairLauncher.launch(
                     android.content.Intent(this, com.filmcam.app.flash.FlashPairActivity::class.java)
@@ -1245,7 +1250,9 @@ class MainActivity : AppCompatActivity() {
         // 拍摄参数：闪光 / 白平衡 / 曝光补偿 ——「同款」不只是冲洗，还包括这张的光。
         // 以前只带冲洗参数，闪光+白平衡拍的片子点进来就变成一台没开闪、AUTO 白平衡的机子。
         intent.getStringExtra(EXTRA_SAME_FLASH)?.let { name ->
-            runCatching { FlashMode.valueOf(name) }.getOrNull()?.let { m ->
+            runCatching { FlashMode.valueOf(name) }.getOrNull()?.let { raw ->
+                // 12-27：总闸关着时样张里的 EXT 档不能带进来（同款不该替用户开功能）
+                val m = if (raw == FlashMode.EXTERNAL && !extFlashEnabled()) FlashMode.OFF else raw
                 flash.mode = m
                 binding.tvFlashStatus.text = when (m) {
                     FlashMode.OFF -> getString(R.string.main_flash_off)
@@ -1340,6 +1347,11 @@ class MainActivity : AppCompatActivity() {
         flash.mode = try {
             FlashMode.valueOf(prefs.getString("flashMode", FlashMode.OFF.name) ?: FlashMode.OFF.name)
         } catch (_: Exception) { FlashMode.OFF }
+        // 12-27：总闸关着时上次停在 EXT 也不能恢复，否则冷启动就背着用户连灯
+        if (flash.mode == FlashMode.EXTERNAL && !extFlashEnabled()) {
+            android.util.Log.i("FlashDiag", "外闪总闸关闭，恢复的 EXTERNAL 回落 OFF")
+            flash.mode = FlashMode.OFF
+        }
         wbIndex = prefs.getInt("wbIndex", 0).coerceIn(0, wbPresets.size - 1)
         // 白平衡是常驻设置，与闪不闪光无关：恢复时一律下发，成片与预览一致
         cameraController?.setAwbMode(wbPresets[wbIndex].awbMode)
@@ -1450,7 +1462,7 @@ class MainActivity : AppCompatActivity() {
             R.id.rowSetBody, R.id.rowSetHaptic,
             R.id.rowSetWb, R.id.rowSetLanguage, R.id.rowSetQuality,
             R.id.rowSetColor, R.id.rowSetRaw, R.id.rowSetCenterAe,
-            R.id.rowSetFlash, R.id.rowSetAbout
+            R.id.rowSetExtFlash, R.id.rowSetFlash, R.id.rowSetAbout
         )
         val theme = com.filmcam.app.ui.BodyTheme
         fun row(id: Int): android.view.View = view.findViewById(id)
@@ -1467,6 +1479,19 @@ class MainActivity : AppCompatActivity() {
         val setFade = view.findViewById<android.view.View>(R.id.setFade)
         val setMoreRule = view.findViewById<android.view.View>(R.id.setMoreRule)
         val setMoreTick = view.findViewById<android.view.View>(R.id.setMoreTick)
+
+        // 12-27 外闪总闸：关着时把「外闪灯管理」整行连同它上面那条分隔线一起收起。
+        // 必须在下面 measure 之前定好，否则限高滚动会按 11 行算，底部留一截空白。
+        // 只收上面那条线：留着下面那条，外闪行与「关于」之间仍有一道分隔，间距不变。
+        val rowSetFlashView = row(R.id.rowSetFlash)
+        val divSetFlash = view.findViewById<android.view.View>(R.id.divSetFlash)
+        fun applyExtFlashRowVisibility() {
+            val vis = if (extFlashEnabled()) android.view.View.VISIBLE
+                      else android.view.View.GONE
+            rowSetFlashView.visibility = vis
+            divSetFlash.visibility = vis
+        }
+        applyExtFlashRowVisibility()
 
         // 机身行右侧是「色版」—— 一块当前外壳色的圆点，比单看文字更直白。
         // 这两块装饰常驻 XML 只在这里点亮：运行时 addView 出来的控件会漏掉主题重映射。
@@ -1547,6 +1572,11 @@ class MainActivity : AppCompatActivity() {
                         .getBoolean("filmcam_dev_center_ae", false)
                 ) getString(R.string.set_center_ae_on)
                 else getString(R.string.set_center_ae_off)
+            )
+            // 12-27 外置闪光灯总闸：**默认关**，打开后「闪」字才切得到外置闪光灯
+            value(R.id.rowSetExtFlash).setTextWithRoll(
+                if (extFlashEnabled()) getString(R.string.set_ext_flash_on)
+                else getString(R.string.set_ext_flash_off)
             )
             // v86：外闪灯管理行的读数 = 已配对档案状态（灯名 / 台数 / 未配对），
             // 和面板其它行一样「不点进去就能读到当前值」。
@@ -1682,6 +1712,17 @@ class MainActivity : AppCompatActivity() {
             val on = !sp.getBoolean("filmcam_dev_center_ae", false)
             sp.edit().putBoolean("filmcam_dev_center_ae", on).apply()
             cameraController?.refreshMetering()
+            refreshValues()
+        }
+        row(R.id.rowSetExtFlash).hapticClick {
+            // 12-27 外置闪光灯总闸：默认关（多数人没有外闪灯）。就地翻转、面板不关。
+            // 打开 = 「闪」字恢复三档循环 + 外闪灯管理行出现；
+            // 关掉 = 若正停在 EXT 档则退回 OFF 并释放 BLE 会话，管理行收起。
+            val sp = getSharedPreferences("filmcam", MODE_PRIVATE)
+            val on = !sp.getBoolean("filmcam_ext_flash", false)
+            sp.edit().putBoolean("filmcam_ext_flash", on).apply()
+            applyExtFlashGate()
+            applyExtFlashRowVisibility()
             refreshValues()
         }
         row(R.id.rowSetFlash).hapticClick {
@@ -2702,12 +2743,45 @@ class MainActivity : AppCompatActivity() {
     /** 本次向导是不是「切到 EXT 自动弹出」——决定取消时是否退回 OFF。 */
     private var flashPairAutoFromExt = false
 
-    /** 循环切换闪光灯模式：OFF → BUILT_IN → EXTERNAL → OFF */
+    /**
+     * 12-27 外置闪光灯总闸（设置面板「外置闪光灯」行）。
+     *
+     * **默认关**：绝大多数用户没有外闪灯，以前「闪」字三档循环会把他们带进
+     * EXTERNAL 档 + 配对向导，等于给没有配件的人推一个用不了的功能。
+     * 关着时「闪」字只在 OFF / 内置两档之间切；打开后恢复三档循环。
+     */
+    private fun extFlashEnabled(): Boolean = runCatching {
+        getSharedPreferences("filmcam", MODE_PRIVATE).getBoolean("filmcam_ext_flash", false)
+    }.getOrDefault(false)
+
+    /**
+     * 总闸关掉时把档位从 EXT 拉回 OFF。
+     *
+     * 退回 OFF 而不是内置：用户刚把功能关掉，下一张不该突然亮内置灯。
+     * 同时显式释放 BLE 会话（rebuildSession 在非 EXTERNAL 档只清引用不发扫描）。
+     */
+    private fun applyExtFlashGate() {
+        if (extFlashEnabled() || flash.mode != FlashMode.EXTERNAL) return
+        android.util.Log.i("FlashDiag", "外闪总闸关闭，EXT -> OFF")
+        flash.mode = FlashMode.OFF
+        runCatching { flash.rebuildSession() }
+            .onFailure { android.util.Log.w("FlashDiag", "关闭外闪时释放会话失败", it) }
+        runCatching { DeviceGeometryReport.put("flash.uiMode", flash.mode.name) }
+        binding.tvFlashStatus.text = getString(R.string.main_flash_off)
+        flash.setBuiltInEnabled(false)
+        applyExposure()
+        updateLcd()
+        binding.viewfinderFrame.notifyActivity()
+        saveSettings()
+    }
+
+    /** 循环切换闪光灯模式：OFF → BUILT_IN →（总闸开）EXTERNAL → OFF */
     private fun cycleFlashMode() {
         val from = flash.mode
         flash.mode = when (flash.mode) {
             FlashMode.OFF -> FlashMode.BUILT_IN
-            FlashMode.BUILT_IN -> FlashMode.EXTERNAL
+            // 12-27：总闸关着就没有 EXT 档，直接回 OFF（两档循环）
+            FlashMode.BUILT_IN -> if (extFlashEnabled()) FlashMode.EXTERNAL else FlashMode.OFF
             FlashMode.EXTERNAL -> FlashMode.OFF
         }
         // v59：档位切换全程留痕。灯身物理键走 HID 音量键，排查时靠这条

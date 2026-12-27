@@ -101,6 +101,10 @@ Kodi ya injini ya kutengeneza iko chini ya GPL-3.0-or-later; mapishi ya filamu/k
     <string name="set_center_ae">Upimaji wa uzito wa kati</string>
     <string name="set_center_ae_on">Washa</string>
     <string name="set_center_ae_off">Zima</string>
+    <string name="set_ext_flash">Tumia flash ya nje</string>
+    <string name="set_ext_flash_on">Washa</string>
+    <string name="set_ext_flash_off">Zima</string>
+    <string name="lcd_notice_ext_flash_off">Flash ya nje imezimwa — iwashe kwenye Mipangilio</string>
     <string name="set_flash">Usimamizi wa flash ya nje</string>
     <string name="set_flash_none">Haijaunganishwa</string>
     <string name="set_flash_multi">%1$d</string>
@@ -139,6 +143,7 @@ Kodi ya injini ya kutengeneza iko chini ya GPL-3.0-or-later; mapishi ya filamu/k
         <item>@string/set_color</item>
         <item>@string/set_raw</item>
         <item>@string/set_center_ae</item>
+        <item>@string/set_ext_flash</item>
         <item>@string/set_flash</item>
         <item>@string/set_about</item>
     </string-array>
@@ -146,11 +151,12 @@ Kodi ya injini ya kutengeneza iko chini ya GPL-3.0-or-later; mapishi ya filamu/k
         <item>Kesi za titani nyeusi / fedha</item>
         <item>Nguvu ya motor ya kusongesha filamu na vitufe</item>
         <item>Kama kubadilisha kichujio cha kurekebisha rangi; hubaki baada ya kupiga pia; dirisha la juu linapoteleza linaonyesha halijoto ya rangi ya kisembo (≈K, si kipimo halisi)</item>
-        <item>Fuata mfumo / Kichina Kilichorahisishwa / English</item>
+        <item>Fuata mfumo / 简体中文 / 繁體中文 / English / 日本語 / 한국어</item>
         <item>Kamili = azimio asili, polepole; Kawaida ≈ megapikseli milioni 12, karibu mara 3 haraka</item>
         <item>Ondoa safu ya rangi aliyoongeza ISP ya simu: Kawaida / Hafif / Asili, kwa JPG na picha zilizoagizwa tu, RAW haibadiliki; kidhibiti cha uhandisi kinaweza kurekebisha 0–100%</item>
         <item>Hifadhi negatif ya RAW (DNG) wakati wa kupiga, kusafisha hupita ISP ya simu, maelezo na punje hufanana zaidi na filamu halisi; kisichoungwa mkono hurudi JPEG kiotomatiki, swichi sawa kwenye kidhibiti cha uhandisi</item>
         <item>Bila kugusa, pima eneo la kati ili mwanga wa nyuma na maeneo makubwa ya giza yasivutie mwangaza kupita kiasi. Zima = wastani wa picha nzima (chaguo-msingi)</item>
+        <item>Inaruhusu kitufe cha flash kubadili hadi flash ya nje; iache ikiwa zima ikiwa huna moja (chaguo-msingi)</item>
         <item>Tazama, nakili au futa flash ya nje iliyooanishwa; leta faili ya mtu mwingine, au jifunze kusakinisha flash mpya</item>
         <item>Bamba la kifaa na leseni</item>
     </string-array>

@@ -20,7 +20,7 @@ android {
         applicationId = "com.filmcam.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 123
+        versionCode = 124
         versionName = "1.0.0"
     }
 
@@ -71,9 +71,13 @@ android {
     // 应用「支持」这些语言，而我们的应用字符串只有 8 套译文 → 判定未翻译、卡发布。
     // 只保留真正翻译过的语言；其余语言的用户回落到默认（简体中文）。
     // 勿删 zh-rTW / zh-rHK：繁体是独立译文，语言码 "zh" 不保证覆盖地区变体。
+    // 12-27 必须保留 zh-rCN：vc123 曾裁掉它，资源表里只剩 zh-HK/zh-TW，
+    // Android 13+ LocaleManager 匹配不到 zh-Hans / zh-Hans-CN 就回落到第一个
+    // 受支持语言 en → 「跟随系统」和「简体中文」都显示英文（真机实锤）。
+    // values-zh-rCN 是 values 的完整简中副本（全量译文，Play 不会报未翻译）。
     androidResources {
         localeFilters += setOf(
-            "zh", "zh-rTW", "zh-rHK",
+            "zh", "zh-rCN", "zh-rTW", "zh-rHK",
             "en", "ja", "ko", "sw", "tr"
         )
     }
