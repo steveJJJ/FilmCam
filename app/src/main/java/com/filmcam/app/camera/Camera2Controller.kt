@@ -2932,10 +2932,30 @@ class Camera2Controller(private val context: Context) {
             ttlSubjectDistanceM.takeIf { it > 0f }
         )
         if (sol == null) {
+            // 🔴 01-01 18:20 真机（Kodak Gold 200 直闪自拍）根因：TTL 差分没量到时静默 return，
+            // 沿用 applyFlashCaptureTuning 预填的「闪光成功」口径（-0.7EV 缩放 + 总曝光量帽
+            // 3600），等于在没有闪光补光保证的情况下再压 0.88EV：RAW p99 只到 484/1023，
+            // 成片中心均值 34（普通帧 92~113），暗部被拉到一起、对比塌成一片灰。
+            // 回退改为按环境锁定值曝光：t×ISO 守恒、ISO 不超闪光上限、快门不超闪光上限。
+            val ambProd = ttlAmbientIso * ttlAmbientSec * 1000f
+            val fbIso = minOf(ttlAmbientIso, FLASH_MAX_FLASH_ISO)
+                .coerceAtLeast(1)
+                .coerceIn(deviceIsoRange.first, deviceIsoRange.last)
+            val fbExpSec = (ambProd / (fbIso * 1000f)).coerceIn(
+                deviceMinExposureSec,
+                Math.min(FlashTtl.MAX_SHUTTER_SEC, deviceMaxExposureSec)
+            )
+            val fbExpNs = (fbExpSec * 1_000_000_000f).toLong()
+            val ok = runCatching {
+                builder.set(CaptureRequest.SENSOR_SENSITIVITY, fbIso)
+                builder.set(CaptureRequest.SENSOR_EXPOSURE_TIME, fbExpNs)
+            }.isSuccess
             android.util.Log.i(
                 "FlashDiag",
                 "TTL RETUNE fallback ambIso=$ttlAmbientIso ambSec=$ttlAmbientSec " +
-                    "flashIso=$ttlFlashIso flashSec=$ttlFlashSec distM=$ttlSubjectDistanceM"
+                    "flashIso=$ttlFlashIso flashSec=$ttlFlashSec distM=$ttlSubjectDistanceM " +
+                    "-> relock=$ok iso=$fbIso expSec=${"%.5f".format(fbExpSec)} " +
+                    "product=${"%.0f".format(fbIso * fbExpSec * 1000f)}"
             )
             return
         }

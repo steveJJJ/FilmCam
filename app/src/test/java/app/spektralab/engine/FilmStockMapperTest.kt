@@ -189,7 +189,7 @@ class FilmStockMapperTest {
     }
 
     @Test
-    fun `直闪帧带辉光增强与预闪参数`() {
+    fun `直闪帧带辉光增强但不加预闪`() {
         // 自然光帧（基线）：不带预闪，辉光 = 用户设置原值
         val plain = JSONObject(
             FilmStockMapper.buildParamsJson("kodak_portra_400", "kodak_portra_endura")
@@ -198,7 +198,8 @@ class FilmStockMapperTest {
         assertFalse("非闪光帧不应关引擎自动曝光", plain.has("auto_exposure"))
         assertEquals(1.0, plain.optDouble("halation_amount"), 1e-6)
 
-        // 直闪帧：辉光 ×1.5，追加预闪（暗房处理直闪底片的常规操作）
+        // 直闪帧：辉光 ×1.5，只关自动曝光；不再加 preflash（2027-01-01 真机同 DNG 取证：
+        // 0.08 会把整幅成片压进灰雾，p99 卡死 108，输入增益加 +2EV 也救不回反差）
         val flash = JSONObject(
             FilmStockMapper.buildParamsJson(
                 "kodak_portra_400", "kodak_portra_endura",
@@ -209,7 +210,7 @@ class FilmStockMapperTest {
             )
         )
         assertEquals(1.5, flash.optDouble("halation_amount"), 1e-6)
-        assertEquals(0.08, flash.optDouble("preflash_exposure"), 1e-9)
+        assertFalse("直闪帧不得再加 preflash_exposure", flash.has("preflash_exposure"))
         assertTrue("直闪帧必须显式下发 auto_exposure", flash.has("auto_exposure"))
         assertFalse("直闪帧曝光已知，引擎不得再自动评估", flash.getBoolean("auto_exposure"))
         // 直闪键必须在引擎白名单里（否则预检必拒，白搭）
