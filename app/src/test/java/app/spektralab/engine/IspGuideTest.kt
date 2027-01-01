@@ -253,4 +253,15 @@ class IspGuideTest {
         // 每档落到 print_exposure 都必须是正数，负值会被引擎整帧拒掉（v33 FAIL）
         offsets.forEach { assertTrue(0.83 + it > 0.0) }
     }
+
+    @Test
+    fun `生产引导增益钳到非负避免高光肩部与负 DNG 增益染紫`() {
+        // 12-29 同 DNG 取证：node_scene_latitude 在 gain < -0.2EV 时把白墙染紫；
+        // 最终选中的增益必须 >= 0，负值只保留作插值候选与饱和诊断。
+        assertEquals(0.0, SpektraProcessor.clampIspGuideEv(-1.0886), 1e-9)
+        assertEquals(0.0, SpektraProcessor.clampIspGuideEv(-0.7446), 1e-9)
+        assertEquals(0.0, SpektraProcessor.clampIspGuideEv(0.0), 1e-9)
+        assertEquals(0.7217, SpektraProcessor.clampIspGuideEv(0.7217), 1e-9)
+        assertEquals(1.3, SpektraProcessor.clampIspGuideEv(1.3), 1e-9)
+    }
 }

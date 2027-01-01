@@ -56,6 +56,8 @@ object EditRenderCore {
         )
         return if (mother.rawPath.isNotEmpty() && File(mother.rawPath).exists()) {
             val shot = ShotMeta.fromJson(mother.shotJson)
+            // 导入帧保留原始画幅：不套 T3 变焦裁切（zoom=1 即全幅），否则重渲时又被切一圈。
+            val importedFrame = ShotMeta.isImportedShot(mother.shotJson)
             // 与 FramedPreRenderer 同源：复刻母片 RAW 曝光口径（ISP gain + fixed print），
             // 避免片边重渲比白边母片暗。
             val isFlash = shot?.flash?.let { it != "OFF" } == true
@@ -68,7 +70,7 @@ object EditRenderCore {
             val rawResult = SpektraProcessor.processRawFrame(
                 context, mother.rawPath, rawParam(params), out.absolutePath,
                 fallbackParamsJsons = fallbacks.map { rawParam(it) },
-                zoomRatio = shot?.zoom ?: 0f,
+                zoomRatio = if (importedFrame) 1f else shot?.zoom ?: 0f,
                 gainEv = mother.rawGainEv.toDouble(),
             )
             if (rawResult.ok) {
@@ -93,16 +95,21 @@ object EditRenderCore {
             // 🔴片门裁切：引擎对片框输入按 135 gate 校验，原始帧是 3:4，直接送报
             // "not the 135 gate's shape; crop the picture to the gate first"。
             val shot = ShotMeta.fromJson(mother.shotJson)
-            val gate = FilmStockMapper.FilmGate.fromKey(shot?.gate)
-            val aspect = FilmStockMapper.gateAspectOf(gate, oriented.width < oriented.height)
-            val crop = FilmStockMapper.gateCrop(oriented.width, oriented.height, aspect)
-            if (crop.cropped) {
-                val gated = Bitmap.createBitmap(crop.w, crop.h, Bitmap.Config.ARGB_8888)
-                android.graphics.Canvas(gated).drawBitmap(
-                    oriented, -crop.x.toFloat(), -crop.y.toFloat(), android.graphics.Paint()
-                )
-                oriented.recycle()
-                oriented = gated
+            // 导入帧沿用原始画幅，不按片门裁切。
+            if (!ShotMeta.isImportedShot(mother.shotJson)) {
+                val gate = FilmStockMapper.FilmGate.fromKey(shot?.gate)
+                val aspect = FilmStockMapper.gateAspectOf(gate, oriented.width < oriented.height)
+                val crop = FilmStockMapper.gateCrop(oriented.width, oriented.height, aspect)
+                if (crop.cropped) {
+                    val gated = Bitmap.createBitmap(crop.w, crop.h, Bitmap.Config.ARGB_8888)
+                    android.graphics.Canvas(gated).drawBitmap(
+                        oriented, -crop.x.toFloat(), -crop.y.toFloat(), android.graphics.Paint()
+                    )
+                    oriented.recycle()
+                    oriented = gated
+                }
+            } else {
+                Log.d(TAG, "导入帧重渲：保留原始画幅 ${oriented.width}x${oriented.height}（不裁片门）")
             }
             // 复刻冲洗期反 ISP 归一化（与母片同色）
             FramedPreRenderer.restoreJpegInput(oriented, mother.inputEv, mother.normK)

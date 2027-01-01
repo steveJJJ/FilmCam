@@ -57,18 +57,18 @@ object FilmStockMapper {
     /**
      * 这一卷实际要施加的**输入层**曝光（EV）。
      *
-     * @param fullScanFinish 店扫档只有完整档才带曝光倾向（保守档与印相档基线一致）。
-     * 店扫的曝光倾向本来写在 `print_exposure` 上（正 = 更暗），搬到输入层要取反。
+     * 12-28 起三档曝光基线完全统一：印相 / Frontier / Noritsu 共用同一 ISP 引导目标、
+     * 同一白点修正、同一输入层曝光，只有柔度 / 宽容度 / 滤色片 / 反差差异。
+     * 旧的档位曝光倾向（Frontier +0.18 EV、Noritsu −0.15 EV）造成同场景印相偏亮、
+     * 店扫正常的不一致，已移除；档位味道交给末端参数，不再动曝光。
+     *
+     * @param fullScanFinish 保留参数兼容旧调用；三档统一后不再参与计算。
      */
+    @Suppress("UNUSED_PARAMETER")
     fun inputEvFor(
         settings: DevSettings,
         fullScanFinish: Boolean = true,
-    ): Float {
-        val styleEv = if (settings.outputStyle.isScan && fullScanFinish) {
-            -styleExposureOffsetEv(settings.outputStyle)
-        } else 0f
-        return (settings.exposureEv + styleEv).coerceIn(INPUT_EV_MIN - 0.3f, INPUT_EV_MAX + 0.3f)
-    }
+    ): Float = settings.exposureEv.coerceIn(INPUT_EV_MIN - 0.3f, INPUT_EV_MAX + 0.3f)
 
     /** 该 film stock 是否为反转片。 */
     fun isPositive(filmStockId: String): Boolean = filmTypeOf(filmStockId) == "positive"
@@ -259,6 +259,7 @@ object FilmStockMapper {
     /** 冲洗（暗房）用户可调参数；未改设置时全部取冻结模板默认值。 */
     data class DevSettings(
         val grainAmount: Float = 1.0f,
+        /** 数据类默认 1.0 仅作冻结模板；正式链路走 [readDevSettings]、两参重载与探测走 [defaultHalationAmount]。 */
         val halationAmount: Float = 1.0f,
         val glareAmount: Float = 3.0f,
         /**
@@ -715,11 +716,17 @@ object FilmStockMapper {
     }
 
     /**
-     * 规格 §2 冻结模板（无 DevSettings 走默认值，等价于作者原版）。
-     * 字段顺序、字段名逐字保持。
+     * 规格 §2 冻结模板（无 DevSettings 走默认值）。
+     * 字段顺序、字段名逐字保持；halation 仍按卷取 [defaultHalationAmount]：
+     * 两参重载用于能力探测与 GalleryActivity 导入 RAW 的兜底预览，
+     * 若写死 DevSettings().halationAmount=1.0，Gold 200 / UltraMax 400（1.5）
+     * 与 CineStill 800T（0.30）的导入预览会偏离正式冲洗链路。
      */
     fun buildParamsJson(filmStockId: String, printStockId: String): String {
-        return buildParamsJson(filmStockId, printStockId, DevSettings())
+        return buildParamsJson(
+            filmStockId, printStockId,
+            DevSettings(halationAmount = defaultHalationAmount(filmStockId))
+        )
     }
 
     /**
@@ -842,6 +849,12 @@ object FilmStockMapper {
           // 最终定值以用户在真机上的对比结论为准。
           .append("\"lens_blur_um\":").append(jsonNum(settings.lensBlurUm)).append(',')
           .append("\"film_format_mm\":").append(jsonNum(filmFormatMm))
+          // 三档共有的高光宽容度肩部：让白点校正拉伸后的亮部有渐变，而不是摊成 210–225 窄带。
+          // rolloff / max_lift 由各输出风格分支提供（印相与 FRONTIER 2.6/3.0，NORITSU 1.8/1.5）。
+          .append(",\"scene_latitude_active\":true")
+          .append(",\"scene_latitude_highlight_knee\":").append(jsonNum(HIGHLIGHT_SHOULDER_KNEE))
+          .append(",\"scene_latitude_highlight_room\":").append(jsonNum(HIGHLIGHT_SHOULDER_ROOM))
+          .append(",\"scene_latitude_norm\":\"power\"")
         // 直闪味（预检后的子集；全部被拒时只剩上面的辉光增强）
         if (flashShot) {
             flashEntries?.forEach { (k, v) ->
@@ -876,15 +889,24 @@ object FilmStockMapper {
                 } else entries + ("scanner_lens_blur" to literal)
             } ?: entries
             overridden.forEach { (k, v) -> sb.append(",\"").append(k).append("\":").append(v) }
-        } else if (settings.ccY != 0f || settings.ccM != 0f) {
-            // 印相档的滤色片只由色彩微调产生（默认 = 冻结定值，见 CC_*_DEFAULT）；
-            // 用户显式全零 = 主动关掉，一个键都不发，回到不滤色的老成色。
-            // 肤色「偏黄不够白」主要就从这里修：ccY 往正（冷/白）拖，必要时配一点负 ccM（洋红）。
-            sb.append(",\"y_filter_shift\":").append(jsonNum(settings.ccY.coerceIn(-CC_SHIFT_MAX, CC_SHIFT_MAX)))
-            sb.append(",\"m_filter_shift\":").append(jsonNum(settings.ccM.coerceIn(-CC_SHIFT_MAX, CC_SHIFT_MAX)))
-            // 滤色强度增益跟着印相档的滤色片走（店扫签名用引擎默认强度）
-            settings.ccScale?.let {
-                sb.append(",\"filter_shift_scale\":").append(jsonNum(it.coerceIn(0.01f, CC_SCALE_MAX)))
+        } else {
+            // 12-28 三档曝光基线统一：白点修正不再只给店扫档。
+            // 12-27 同 DNG 实证：没有它时印相白点钉死 217（亮手掌/白窗大片挤在 200–216），
+            // 店扫档则能延伸到 225 且高光有渐变；三档都开后白点一致，曝光口径才真正统一。
+            // 它只扩高光白点、不抬中灰，印相档的相纸/反差/柔度特性全部保持原样。
+            sb.append(",\"scanner_white_correction\":true")
+            sb.append(",\"scene_latitude_rolloff\":").append(jsonNum(SCENE_LATITUDE_ROLLOFF))
+            sb.append(",\"scene_latitude_max_lift\":").append(jsonNum(SCENE_LATITUDE_MAX_LIFT))
+            if (settings.ccY != 0f || settings.ccM != 0f) {
+                // 印相档的滤色片只由色彩微调产生（默认 = 冻结定值，见 CC_*_DEFAULT）；
+                // 用户显式全零 = 主动关掉，一个键都不发，回到不滤色的老成色。
+                // 肤色「偏黄不够白」主要就从这里修：ccY 往正（冷/白）拖，必要时配一点负 ccM（洋红）。
+                sb.append(",\"y_filter_shift\":").append(jsonNum(settings.ccY.coerceIn(-CC_SHIFT_MAX, CC_SHIFT_MAX)))
+                sb.append(",\"m_filter_shift\":").append(jsonNum(settings.ccM.coerceIn(-CC_SHIFT_MAX, CC_SHIFT_MAX)))
+                // 滤色强度增益跟着印相档的滤色片走（店扫签名用引擎默认强度）
+                settings.ccScale?.let {
+                    sb.append(",\"filter_shift_scale\":").append(jsonNum(it.coerceIn(0.01f, CC_SCALE_MAX)))
+                }
             }
         }
         // 片框（整卷统一档位；帧号由冲洗侧逐帧覆盖）
@@ -991,6 +1013,26 @@ object FilmStockMapper {
      * 上限给到 3.0，让工程师面板能手动重现旧的发糊档（2.2）做对比；默认已是 1.0。
      */
     const val SCAN_BLUR_MAX = 3.0f
+
+    /**
+     * 高光宽容度肩部（三档共有，12-29 同 DNG 梯度标定）。
+     *
+     * 背景：`scanner_white_correction=true` 通过引擎 `node_bw_correction` 做线性亮度拉伸，
+     * 把高光顶端固定映射到 ~225 并补偿中灰；但 `scene_latitude_wanted()` 要求
+     * `highlight_room > 0`，原先只发 `scene_latitude_active/rolloff/max_lift` 时节点空转，
+     * 强光比场景亮部 210–225 摊成无纹理窄带（用户「还是有过曝的感觉」）。
+     *
+     * 标定（Gold 200 逆光 DNG roll_1795921049340，生产 sigma 7.5 颗粒，同帧 30+ 格）：
+     * knee=0.0 / room=1.1 / rolloff=2.6 / max_lift=3.0 / norm="power" 时，
+     * p99 228.1→214.1、≥220 15.33%→0%、≥210 19.60%→9.16%、高光梯度 4.63→5.18，
+     * p50 86.7 与 ≤25 24.9% 完全不动；目视白墙/白纸恢复层次且依旧通透。
+     * 注意引擎 `slm_departure` 中 room 越小压缩越强（不是越大越强），别按直觉反调。
+     * room≤0.9 会把白墙压成灰墙，room≥1.5 则高光仍挤在 210–225 窄带。
+     */
+    const val HIGHLIGHT_SHOULDER_KNEE = 0.0f
+    const val HIGHLIGHT_SHOULDER_ROOM = 1.1f
+    const val SCENE_LATITUDE_ROLLOFF = 2.6f
+    const val SCENE_LATITUDE_MAX_LIFT = 3.0f
 
     /**
      * 滤色片偏移上限：引擎硬区间 [-1,1]（真机报错原文
@@ -1151,7 +1193,27 @@ object FilmStockMapper {
      * 注意：这里**没有** contrast_mask —— 引擎 capabilities 明确列了
      * `unsupported_features:["contrast_mask"]`，且 scale 合法区间只有 [0.002,0.120]。
      */
+
+    /**
+     * 主冲洗参数组装时喂给 [buildParamsJson] 的 `scanExtraOverride`。
+     *
+     * 印相档必须返回空表：主冲洗此前无条件把 [scanFinishEntries] 的 safe 键塞进
+     * `scanExtraOverride`，绕过了 [buildParamsJson] 的 PRINT 分支；同 DNG 实测
+     * `scanner_lens_blur=1.0` 把印相档清晰度 LAPVAR 从 155.8 砍到 58.2，
+     * 且 EXIF/母片/二次编辑与原始出图参数分裂。
+     * 店扫档仍返回预检后的 safe 键 + acceptedScan（保留引擎预检剔键结果）。
+     */
+    fun activeScanExtraEntries(
+        style: OutputStyle,
+        acceptedScan: List<Pair<String, String>>,
+    ): List<Pair<String, String>> =
+        if (!style.isScan) emptyList()
+        else scanFinishEntries(style, SCAN_LEVEL_SAFE) + acceptedScan
+
     fun scanFinishEntries(style: OutputStyle, level: Int): List<Pair<String, String>> {
+        // 印相档 = 光学放大机，没有扫描仪，一个店扫键都不该下发。
+        // 主冲洗会无条件调用本函数拼 override，这里先守一道门。
+        if (!style.isScan) return emptyList()
         val safe = listOf(
             // vc120 把 FRONTIER 从 2.2 降到 0.3（真机证明 2.2px 是把 12MP 糊穿的真凶）；
             // vc121 按用户拍板把两档统一改为 1.0——保留可见胶片柔化，但不像 2.2 那样糊穿。
@@ -1160,14 +1222,15 @@ object FilmStockMapper {
             "glare_active" to "false",
             // 12-27 同 DNG A/B 实证：真开 scanner_white_correction 后 p99 217→226（+9 灰阶），
             // p50 反而 −2.2、p5 13.44 不动 —— 只扩高光白点、不抬中灰。
-            // 配合 ISP 引导目标 p50≤130 主动留高光余量，白墙/手掌不再挤在 200–216 窄带。
+            // 12-28 起三档共有（印相档在 buildParamsJson 的 else 分支也发这个键），
+            // 这里保留是因为主冲洗路径用 [activeScanExtraEntries] 做店扫档 override，不能漏掉。
             "scanner_white_correction" to "true",
-            "scene_latitude_active" to "true",
+            // active / highlight_knee / highlight_room / norm 由 buildParamsJson 公共区三档统一下发；
+            // 这里只留两家扫描仪的肩部衰减阶数差异（FRONTIER 2.6/3.0，NORITSU 1.8/1.5）。
             "scene_latitude_rolloff" to (if (style == OutputStyle.FRONTIER) "2.6" else "1.8"),
             "scene_latitude_max_lift" to (if (style == OutputStyle.FRONTIER) "3.0" else "1.5"),
-            "scene_latitude_norm" to "\"power\"",
         )
-        if (level != SCAN_LEVEL_FULL || !style.isScan) return safe
+        if (level != SCAN_LEVEL_FULL) return safe
         return safe + fullExtraEntries(style)
     }
 
@@ -1197,17 +1260,6 @@ object FilmStockMapper {
             "dir_couplers_amount" to "1.0",
         )
         else -> emptyList()
-    }
-
-    /**
-     * 店扫档的曝光倾向，**单位是 EV 偏移**（不是倍率）。
-     * 文档：正 EV = 放大机照得更久 = 成片更暗。店员判断不同：
-     * Frontier 偏亮（-EV）、Noritsu 略收（+EV）。
-     */
-    private fun styleExposureOffsetEv(style: OutputStyle): Float = when (style) {
-        OutputStyle.FRONTIER -> -0.18f
-        OutputStyle.NORITSU -> 0.15f
-        else -> 0f
     }
 
     // ---------- 内部 ----------

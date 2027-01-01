@@ -897,6 +897,18 @@ object SpektraProcessor {
         )
     )
 
+    /**
+     * 生产 ISP 引导最终增益下限（12-29 真机取证）。
+     *
+     * 引擎 `node_scene_latitude` 与 DNG 负增益组合会在亮白区染出大片紫色
+     * （同 DNG 探针：`gain=-0.7446` 紫 9.72%，`gain=0` 紫 0.00%；
+     * 阈值约 -0.20 EV 起，`-0.30` 6.88%、`-0.50` 9.75%；关掉肩部节点即 0.01%，
+     * 与 knee/room/rolloff/max_lift/norm、halation、glare、白点修正、自动曝光均无关）。
+     * 12-29 启用的高光肩部本身已把最亮帧压到 p99≈204、≥210=0%，
+     * 负增益不再必要，故把引导增益钳到 >= 0，避免触发引擎紫块。
+     */
+    internal fun clampIspGuideEv(ev: Double): Double = ev.coerceAtLeast(0.0)
+
     /** 单样本线性曝光缩放，抽成纯函数便于 JVM 单测。 */
     internal fun gainSample(v: Int, black: Int, white: Int, gain: Double): Int =
         (black + (v - black) * gain).toInt().coerceIn(0, white)
@@ -1010,8 +1022,9 @@ object SpektraProcessor {
      * 依据是真机 105 帧 `isp_guide_report.txt`：最近 12 帧有 9 帧被 150 钳住，
      * 按实测候选曲线回放，目标改 130 后这 9 帧各多拉 −0.29~−0.32 EV，
      * 引导图 p50 150→130、p90 186~213→170~211；全部 105 帧所选 EV 仍落在
-     * [-1.3, 2.0] 候选范围内，无需扩档。配合 `scanner_white_correction=true`
-     * 抬白点 +9 灰阶（不抬中灰），把挤在 200–216 的高光拉开而不是压死。
+     * [-1.3, 2.0] 候选范围内，无需扩档。12-28 起三档共有 `scanner_white_correction=true`
+     * 抬白点 +9 灰阶（不抬中灰），并把印相 / Frontier / Noritsu 的曝光基线完全统一，
+     * 把挤在 200–216 的高光拉开而不是压死。
      */
     internal fun clampIspTarget(p50: Double, p90: Double): Pair<Double, Double> =
         p50.coerceIn(40.0, 130.0) to p90.coerceIn(100.0, 200.0)

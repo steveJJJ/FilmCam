@@ -302,6 +302,8 @@ ISO500 · kalan %2$d kare</string>
     <string name="calib_frame_developed">Geliştirilmiş fotoğraf</string>
     <string name="eng_calib_scope">Kalibrasyon kayıt kapsamı</string>
     <string name="eng_calib_scope_hint">Kalibrasyon örnekleri (örnek kütüphanesi / iyi-kötü işaretleri) varsayılan olarak yalnızca «harici flaş» kademesinde kaydedilir; tüm fotoğraflara geçirirseniz her kare örnek kimliği gönderir (güç/mesafe yine flaşa özgüdür).</string>
+    <string name="eng_native_baseline">Özgün motor tabanı A/B</string>
+    <string name="eng_native_baseline_hint">Açık = ton eğrisi ve uyarlanabilir AE kapalı, motorun özgün çıktısı</string>
     <string name="calib_scope_ext">Yalnızca harici flaş kademesi</string>
     <string name="calib_scope_all">Tüm fotoğraflar</string>
     <string name="gallery_import_pick_film">Hangi film takılsın?</string>

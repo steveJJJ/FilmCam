@@ -122,8 +122,9 @@ class ZoomContractTest {
             g.contains("ActivityOptionsCompat.makeScaleUpAnimation("))
         assertTrue("放大起点必须取被点的 iv 矩形",
             g.contains("iv, 0, 0, iv.width, iv.height"))
-        assertTrue("必须以 opts bundle 启动看图页（否则转场不生效）",
-            g.contains("startActivity(intent, opts.toBundle())"))
+        assertTrue("必须把 opts 转场参数带进看图页启动（否则转场不生效）",
+            g.contains("startActivity(intent, opts.toBundle())") ||
+                g.contains("openPhotoViewer.launch(intent, opts)"))
 
         val a = read("java/com/filmcam/app/PhotoViewerActivity.kt") ?: return
         assertTrue("手指判向瞬间就要给确认震（不能只等 onPageSelected）",

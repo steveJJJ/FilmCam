@@ -24,7 +24,7 @@ class FilmExposureTest {
         isoAe: Int,
         isoFilm: Int = 400,
         mode: FilmExposure.Mode = FilmExposure.Mode.NATURAL,
-        comp: Int = 0,
+        comp: Float = 0f,
         trigger: FilmExposure.Trigger = FilmExposure.Trigger.PROBABILITY,
         random: Float = 0.1f,
     ) = FilmExposure.plan(
@@ -33,7 +33,7 @@ class FilmExposureTest {
         aperture = 1.7f,
         filmIso = isoFilm,
         mode = mode,
-        evCompSteps = comp,
+        evCompEv = comp,
         deviceMinSec = 1f / 12000f,
         deviceMaxSec = 0.176f,
         deviceIsoRange = 12..3200,
@@ -59,21 +59,21 @@ class FilmExposureTest {
     @Test
     fun filmShutter_matchesT3AtEv10() {
         // T3 在 f/2.8、ISO400、EV10 时恰好顶到 1/500 —— 真机规格里的最快档
-        val sec = FilmExposure.filmShutterSec(10f, 400, 0)
+        val sec = FilmExposure.filmShutterSec(10f, 400, 0f)
         assertTrue("sec=$sec", sec in 0.0018f..0.0021f)
     }
 
     @Test
     fun filmShutter_fasterFilmGivesFasterShutter() {
-        val iso100 = FilmExposure.filmShutterSec(6f, 100, 0)
-        val iso400 = FilmExposure.filmShutterSec(6f, 400, 0)
+        val iso100 = FilmExposure.filmShutterSec(6f, 100, 0f)
+        val iso400 = FilmExposure.filmShutterSec(6f, 400, 0f)
         assertTrue("ISO400 应该比 ISO100 快 2 档：$iso100 vs $iso400", iso100 > iso400 * 3.9f)
     }
 
     @Test
     fun filmShutter_positiveCompIsSlower() {
-        val base = FilmExposure.filmShutterSec(6f, 400, 0)
-        val plus1 = FilmExposure.filmShutterSec(6f, 400, 1)
+        val base = FilmExposure.filmShutterSec(6f, 400, 0f)
+        val plus1 = FilmExposure.filmShutterSec(6f, 400, 1f)
         assertEquals(base * 2f, plus1, base * 0.01f)
     }
 
@@ -107,15 +107,33 @@ class FilmExposureTest {
     }
 
     @Test
-    fun darkestScene_clampsToEighthSecondAndRaisesIso() {
-        // 极暗：胶卷本该 1.4 秒，但本档只允许到 1/8 —— 用抬感光度把曝光量补回来
+    fun darkestScene_clampsToEighthSecondAndConservesExposure() {
+        // 极暗：胶卷本该 1.4 秒，但本档只允许到 1/8 —— 曝光量差额由传感器 ISO 补回来，
+        // 且对齐的是手机 AE 的曝光量 t×ISO，而不是胶卷标称 ISO（手机光圈 f/1.7 比 T3 大 1.44EV）
         val p = plan(tAe = 1f / 15f, isoAe = 3200, mode = FilmExposure.Mode.SLOW, random = 0.01f)
         assertNotNull(p)
         // 1/8 是硬上限：宁可抬感光度，也不让快门更长
         assertTrue("filmSec=${p!!.filmSec}", p.filmSec in 0.12f..0.13f)
         assertTrue("exposureNs=${p.exposureNs}", p.exposureNs in 120_000_000L..130_000_000L)
-        // 抬到设备 ISO 上限（胶卷 ISO 400 撑不住 1/8 秒）
-        assertEquals(3200, p.iso)
+        // t×ISO 守恒：sensor 端曝光量对齐 AE（1/15 × 3200）
+        val aeProduct = (1f / 15f) * 3200f
+        assertEquals(aeProduct, p.filmSec * p.iso, aeProduct * 0.03f)
+    }
+
+    @Test
+    fun slowPlanMatchesAeBrightnessOnPhoneAperture() {
+        // 手机 f/1.7 比 T3 f/2.8 大 2.71×：若直接下发胶卷 ISO=400，慢门会比 AE 亮 +1.44EV，
+        // RAW 高光必然顶死（01-01 17:44 四张门饱和 10~16.6%）。传感器 ISO 必须按 t×ISO 守恒反算。
+        val p = plan(tAe = 1f / 30f, isoAe = 400, isoFilm = 400, trigger = FilmExposure.Trigger.REAL)
+        assertNotNull(p)
+        assertTrue(p!!.applied)
+        val aeProduct = (1f / 30f) * 400f
+        assertEquals(
+            "slow t×ISO=${p.filmSec * p.iso} 必须等于 AE t×ISO=$aeProduct",
+            aeProduct, p.filmSec * p.iso, aeProduct * 0.03f
+        )
+        // 传感器 ISO 应明显低于胶卷标称 ISO（抵消光圈差 + 慢门更长）
+        assertTrue("iso=${p.iso} 应低于胶卷标称 400", p.iso < 400)
     }
 
     @Test
@@ -174,7 +192,8 @@ class FilmExposureTest {
         assertNotNull(real)
         assertNotNull(mix)
         assertTrue("real=${real!!.filmSec} mix=${mix!!.filmSec}", mix.filmSec > real.filmSec * 1.9f)
-        assertEquals(real.iso / 2, mix!!.iso)
+        // 快门×2 → 传感器 ISO 减半（允许四舍五入差 1）
+        assertTrue("real.iso=${real.iso} mix.iso=${mix.iso}", kotlin.math.abs(mix.iso - real.iso / 2.0) <= 1.0)
         assertEquals(real.filmSec * real.iso, mix.filmSec * mix.iso, real.filmSec * real.iso * 0.02f)
     }
 

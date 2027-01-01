@@ -49,10 +49,11 @@ object RawUpscaler {
         return tw.coerceAtLeast(1) to th.coerceAtLeast(1)
     }
 
-    /** 是否需要对这一帧放大：仅 RAW 帧（shotJson 有 zoom 且 >1）且确有裁切。 */
+    /** 是否需要对这一帧放大：仅 RAW 帧（shotJson 有 zoom 且 >1）且确有裁切。导入帧永不放大。 */
     fun shouldUpscale(shotJson: String?): Boolean {
-        val zoom = runCatching { ShotMeta.fromJson(shotJson)?.zoom }.getOrNull() ?: 0f
-        return zoom > 1f
+        val meta = runCatching { ShotMeta.fromJson(shotJson) }.getOrNull() ?: return false
+        if (meta.imported) return false
+        return meta.zoom > 1f
     }
 
     /**

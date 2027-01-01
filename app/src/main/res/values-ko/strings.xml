@@ -279,6 +279,8 @@ adb logcat 조각(선택. PC에서 adb logcat | findstr FILMCAM을 실행한 뒤
     <string name="calib_frame_developed">현상 완료 사진</string>
     <string name="eng_calib_scope">교정 기록 범위</string>
     <string name="eng_calib_scope_hint">교정 샘플(샘플 목록/좋음·나쁨 표시)은 기본적으로 \'외장 플래시\' 모드에서만 기록됩니다. 모든 사진으로 바꾸면 어떤 모드에서도 샘플 id가 발급됩니다(출력/거리는 플래시 전용으로 유지).</string>
+    <string name="eng_native_baseline">엔진 원본 베이스라인 A/B</string>
+    <string name="eng_native_baseline_hint">켜기 = 톤 커브와 적응 AE를 끄고 엔진 원본 출력 사용</string>
     <string name="calib_scope_ext">외장 플래시만</string>
     <string name="calib_scope_all">모든 사진</string>
     <string name="gallery_import_pick_film">어떤 필름을 장전할까요?</string>

@@ -91,7 +91,7 @@ class MainActivity : AppCompatActivity() {
     private val saveExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     /** 日期水印：11-13 起新装默认关；老用户已存过的档位照旧。 */
     private var dateStampEnabled = DefaultSettings.DATE_STAMP_ENABLED
-    private var exposureComp = 0  // 曝光补偿 -3 ~ +3（OFF / INT 档的整数 AE 补偿）
+    private var exposureComp = 0  // EV 拨盘档位 -3 ~ +3，每档 0.5 EV（真实 EV = 档位 × FilmExposure.EV_STEP_EV）
     // EXT 档专用：切到外闪后机顶 EV 拨盘就地变成闪光灯细档补偿（0.5 EV/档）。
     // 两套值分开存，切档互不覆盖；默认 0 = 不改变原有出片。
     private var flashCompEv = 0f
@@ -2477,7 +2477,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun setEv(value: Int, persist: Boolean = true) {
         exposureComp = value.coerceIn(-3, 3)
-        binding.tvEvValue.text = exposureComp.toString()
+        binding.tvEvValue.text = formatEv(exposureComp * FilmExposure.EV_STEP_EV)
         applyExposure()                        // 内含外置闪光的 ISO/快门映射
         updateLcd()                            // 机顶 LCD 的 EV 读数
         binding.viewfinderFrame.notifyActivity()
@@ -2508,7 +2508,7 @@ class MainActivity : AppCompatActivity() {
             }
             val count = "${currentShotCount()}/$FILM_MAX"
             val ev = if (flash.mode == FlashMode.EXTERNAL) formatEv(flashCompEv)
-            else if (exposureComp > 0) "+$exposureComp" else "$exposureComp"
+            else formatEv(exposureComp * FilmExposure.EV_STEP_EV)
             val flashLabel = when (flash.mode) {
                 FlashMode.OFF -> "OFF"
                 FlashMode.BUILT_IN -> "INT"
@@ -2522,7 +2522,7 @@ class MainActivity : AppCompatActivity() {
                     mode = currentMode,
                     isoLabel = iso,
                     evSteps = if (flash.mode == FlashMode.EXTERNAL) flashCompEv
-                    else exposureComp.toFloat(),
+                    else exposureComp * FilmExposure.EV_STEP_EV,
                     flashLabel = flashLabel,
                     battery = batteryIconLevel(),
                     // 11-22 外闪手动标定档：Pro 模式（含外闪）显示手动快门档。
@@ -2601,7 +2601,8 @@ class MainActivity : AppCompatActivity() {
                 slowSec != null && slowSec >= 1f / 45f
         }
         // WB 状态必须进 key：否则横滑换档时因为其它字段没变，被去重直接跳过不重画
-        val currentEv = if (flash.mode == FlashMode.EXTERNAL) flashCompEv else exposureComp.toFloat()
+        val currentEv = if (flash.mode == FlashMode.EXTERNAL) flashCompEv
+        else exposureComp * FilmExposure.EV_STEP_EV
         // shownSec 也要进 key：Pro 手动档与 AE 档可能落在同一组刻度标签上，
         // 只看 lit 会误判成「没变化」而不重画（11-19 真机：转盘拧了刻度不亮）。
         val key = "${focus.ordinal}|$currentEv|${lit.joinToString(",")}|$blink|$slowWarn|" +
@@ -2648,7 +2649,10 @@ class MainActivity : AppCompatActivity() {
         val c = cameraController ?: return null
         val meter = c.meteringSnapshot() ?: return null
         val ev = FilmExposure.ev100(meter.first, meter.second, c.aperture()) ?: return null
-        return FilmExposure.filmShutterSec(ev, effectiveFilmIso(), exposureComp)
+        return FilmExposure.filmShutterSec(
+            ev, effectiveFilmIso(),
+            exposureComp * FilmExposure.EV_STEP_EV + c.meteringBiasDeltaEv()
+        )
     }
 
     /**
@@ -2668,7 +2672,10 @@ class MainActivity : AppCompatActivity() {
             aperture = c.aperture(),
             filmIso = effectiveFilmIso(),
             mode = slowShutterMode,
-            evCompSteps = exposureComp,
+            // 曝光量对齐基准是快照那一刻 AE 的实际曝光（t_ae×ISO_ae），拨盘已经包含在
+            // AE 补偿里，不能再乘一次（会按拨盘档位多给曝光）。只有快照之后偏置又压暗
+            // 时才需要跟下去（取更暗者守高光）；偏置回退变亮时不跟，避免比 AE 亮。
+            evCompEv = minOf(0f, c.meteringBiasDeltaEv()),
             deviceMinSec = minSec,
             deviceMaxSec = maxSec,
             deviceIsoRange = c.deviceIsoRange(),
@@ -3655,6 +3662,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun doCapture() {
         if (isCapturing) return
+        // 慢门绝不在快门前阻塞等待测光：01-01 17:44 实测等待 1.3~2.4s，快门延迟就是它。
+        // 测光快照不可信（刚开相机 / 转镜 / 贴顶）时 meteringSnapshot() 返回 null，
+        // planSlowShutter() 自然退回普通 AE，按下即拍。亮度守恒已在 FilmExposure.plan
+        // 里按 t×ISO 对齐 AE（含手机光圈差 1.44EV），不再需要靠守门拖时间。
         isCapturing = true
         val seq = ++captureSeq
         captureStartMs = SystemClock.elapsedRealtime()
@@ -3750,6 +3761,8 @@ class MainActivity : AppCompatActivity() {
                     "SlowShutter",
                     "capture ev=${slow?.ev100} film=${slow?.let { FilmExposure.shutterLabel(it.filmSec) }}" +
                         " iso=${slow?.iso} applied=${slowNs > 0} exposureMs=${slowNs / 1_000_000} " +
+                        "biasDelta=${cameraController?.meteringBiasDeltaEv()} " +
+                        "meter=${cameraController?.meteringSnapshot()?.let { s -> "%.4fs/%d".format(s.first, s.second) } ?: "none"} " +
                         "mode=$slowShutterMode trigger=$slowTrigger"
                 )
             } catch (e: Exception) {

@@ -120,10 +120,31 @@ object FilmExposure {
         return log2(aperture * aperture / tAeSec) - log2(isoAe / 100f)
     }
 
+    /**
+     * EV 拨盘每档的真实曝光量（0.5 EV/档，±3 档 = ±1.5 EV）。
+     *
+     * 12-30 根因修复：此前把拨盘整数档位直接当 `CONTROL_AE_EXPOSURE_COMPENSATION`
+     * 的 steps 下发，而 S25U 的 AE 补偿步长是 1/10 EV/step，导致 ±3 档只有 ±0.3 EV；
+     * 同时 `filmShutterSec` / `plan` 又把同一整数按整 EV 算，取景器快门刻度与真实
+     * 曝光差 10 倍。现在统一：拨盘档位 × [EV_STEP_EV] = 真实 EV，再由
+     * [aeCompStepsFor] 按设备步长换算成硬件 steps。
+     */
+    const val EV_STEP_EV = 0.5f
+
+    /**
+     * 拍摄端场景自适应 AE 偏置见 [SceneAdaptiveBias]：暗/中场景 0 EV（贴近原生 AE）、
+     * 亮场景最多 -1.0 EV（防止前端 DNG 传感器饱和，避免后置负增益染紫 / 高光压平）。
+     * 12-30 全局固定 -1.0 EV 在白天复核中灰欠曝 0.4~0.5 EV，故改为按预览亮度平滑过渡。
+     */
+
+    /** 真实 EV → 设备 AE 补偿 steps（如 0.5 EV / 0.1 EV = 5 steps）。 */
+    fun aeCompStepsFor(ev: Float, stepEv: Float): Int =
+        if (stepEv > 0f) Math.round(ev / stepEv) else 0
+
     /** 按 T3 的 f/2.8 + 胶卷感光度，算出这一张真机会用的快门（秒） */
-    fun filmShutterSec(ev: Float, filmIso: Int, evCompSteps: Int): Float {
+    fun filmShutterSec(ev: Float, filmIso: Int, evCompEv: Float): Float {
         val base = T3_APERTURE * T3_APERTURE / (2f.pow(ev) * (filmIso / 100f))
-        return base * 2f.pow(evCompSteps.toFloat())
+        return base * 2f.pow(evCompEv)
     }
 
     /**
@@ -160,7 +181,7 @@ object FilmExposure {
         aperture: Float,
         filmIso: Int,
         mode: Mode,
-        evCompSteps: Int,
+        evCompEv: Float,
         deviceMinSec: Float,
         deviceMaxSec: Float,
         deviceIsoRange: IntRange,
@@ -171,18 +192,27 @@ object FilmExposure {
         if (mode == Mode.OFF) return null
         val ev = ev100(tAeSec, isoAe, aperture) ?: return null
         val slowest = minOf(maxSlowSec, deviceMaxSec)
-        var iso = filmIso.coerceIn(deviceIsoRange.first, deviceIsoRange.last)
-        var sec = filmShutterSec(ev, iso, evCompSteps)
+        // 曝光量守恒的对齐基准：手机 AE 此刻的 t×ISO（乘曝光补偿）。
+        // 🔴 01-01 17:44 根因：以前把胶卷标称 ISO 直接当手机传感器 ISO 下发，
+        // 而手机光圈 f/1.7 比 T3 的 f/2.8 大 2.71 倍（+1.44 EV），慢门帧恒定比 AE
+        // 亮 2.7 倍 → 四张门 RAW 饱和 10.2~16.6%。手机传感器亮度只看 t×ISO，
+        // 与「真机光圈」无关：快门保持 T3 语义，传感器 ISO 必须按 t×ISO 守恒反算。
+        val aeProduct = tAeSec * isoAe.toFloat() * 2f.pow(evCompEv)
+        // 真机快门只由场景 EV 与胶卷感光度决定（f/2.8）
+        var sec = filmShutterSec(ev, filmIso, 0f)
         if (sec <= 0f) return null
-
-        // 守住「最慢 1/8」：算出来更长就抬感光度把曝光量补回来（t×ISO 恒定 → 亮度不变）。
-        // 这是对真机的唯一让步 —— 手机传感器到不了 1 秒，与其拍成死黑，不如让快门停在 1/8。
-        if (sec > slowest) {
-            iso = (iso * (sec / slowest)).roundToInt()
-                .coerceIn(deviceIsoRange.first, deviceIsoRange.last)
-            sec = filmShutterSec(ev, iso, evCompSteps)
-        }
+        // 守住「最慢 1/8」：算出来更长就停在 1/8，曝光量差额由下面反算的 ISO 补上
+        if (sec > slowest) sec = slowest
         sec = sec.coerceIn(deviceMinSec, slowest)
+        var iso = (aeProduct / sec).roundToInt().coerceIn(deviceIsoRange.first, deviceIsoRange.last)
+        // ISO 撞到设备上下限时用快门补回曝光量（仍然守恒）
+        val compensated = aeProduct / iso
+        if (compensated > sec) {
+            sec = minOf(compensated, slowest).coerceAtLeast(deviceMinSec)
+        } else if (compensated < sec) {
+            sec = maxOf(compensated, deviceMinSec).coerceAtMost(slowest)
+        }
+        iso = (aeProduct / sec).roundToInt().coerceIn(deviceIsoRange.first, deviceIsoRange.last)
 
         // 不够慢就不干预：白天/阴天这台「T3」本来也不会糊（三种机制都一样）
         if (sec < CANDIDATE_SEC) return Plan(ev, sec, iso, false, 0L)
@@ -199,11 +229,11 @@ object FilmExposure {
                 // t×ISO 恒定 → 亮度不变，只是更抖；ISO 已到设备下限时快门就停在原处。
                 if (sec < slowest && random.nextFloat() < mode.extraStopProbability()) {
                     val target = minOf(sec * 2f, slowest)
-                    val slowerIso = (iso * sec / target).roundToInt()
+                    val slowerIso = (aeProduct / target).roundToInt()
                         .coerceIn(deviceIsoRange.first, deviceIsoRange.last)
                     if (slowerIso < iso) {
                         iso = slowerIso
-                        sec = filmShutterSec(ev, iso, evCompSteps).coerceIn(deviceMinSec, slowest)
+                        sec = target.coerceIn(deviceMinSec, slowest)
                     }
                 }
             }

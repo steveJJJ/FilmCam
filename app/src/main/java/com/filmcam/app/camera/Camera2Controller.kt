@@ -18,6 +18,8 @@ import android.widget.Toast
 import app.spektralab.engine.FilmStockMapper
 import java.io.File
 import java.lang.Exception
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Camera2 控制器
@@ -28,6 +30,26 @@ class Camera2Controller(private val context: Context) {
     /** internal 供单测访问（pickRawSize 是纯函数） */
     internal companion object {
         const val FLASH_PRECAPTURE_TIMEOUT_MS = 700L
+
+        // ---- 2027-01-01 拍摄端过曝根因守卫：黑帧冻结 + 拍照前等 AE 收敛 ----
+        /** 320×240 中心区域 p50/p90 同时低于此值即判黑帧（镜头被遮挡 / 切到工程控制台） */
+        const val AE_BLACK_P50_MAX = 5f
+        const val AE_BLACK_P90_MAX = 10f
+        /** 黑帧结束后再给 HAL 这么久重新测光，期间冻结偏置并挡住快门 */
+        const val AE_BLACK_COOLDOWN_MS = 900L
+        /** 拍照前等 AE_CONVERGED / LOCKED 与场景偏置落地的上限；超时兜底放行，绝不卡死快门 */
+        const val AE_CONVERGE_WAIT_MS = 2600L
+        const val AE_CONVERGE_POLL_MS = 50L
+        /** 场景偏置刚变化后给 HAL 重新收敛的新曝光的最短等待（高光优先偏置必须落到拍照帧） */
+        const val AE_BIAS_SETTLE_MS = 300L
+        /**
+         * 慢门计划专用：测光快照连续收敛这么久才算「稳定」。
+         * 17:22 门那张在刚开相机 / 大幅转动镜头时，用半路读数算出 1/9s 慢门，
+         * RAW 高光贴顶 17.5%；纯快照有效不够，必须要求 AE 稳定了一段时间。
+         */
+        const val AE_STABLE_FOR_SLOW_MS = 600L
+        /** 测光快照的最长有效期（ms）；超过说明预览结果断了，不能拿来算慢门 */
+        const val AE_SNAPSHOT_MAX_AGE_MS = 1200L
 
         /**
          * 外置闪光的**固定**曝光量（以 100ms 同步快门下的 ISO 表示）。
@@ -291,7 +313,7 @@ class Camera2Controller(private val context: Context) {
          * 正常先后脚到；超时说明这帧 RAW 拿不到了（HAL 没出图/结果丢失），
          * 按纯 JPEG 帧落卷，帧不丢。
          */
-        const val RAW_WAIT_MS = 1500L
+        const val RAW_WAIT_MS = 3000L
 
         /** RAW 选尺寸的面积上限（像素）。三星 Ultra 主摄可能把全分辨率 Bayer 列出来，
          *  一张 200MP DNG 400MB 起步，写盘和冲洗都扛不住 —— 选「不超过 16MP 的最大档」，
@@ -580,6 +602,22 @@ class Camera2Controller(private val context: Context) {
 
     /** YUV 预览流 reader（YUV_420_888，预览尺寸）；null = 路③未开启或设备不支持。 */
     private var yuvImageReader: ImageReader? = null
+
+    // ---------------- 场景自适应 AE：轻量预览测光流 ----------------
+    /** 低分辨率 YUV 预览测光 reader（长边 ≤320，3 帧缓冲）；null = 设备不支持 */
+    private var aeMeterReader: ImageReader? = null
+    private val sceneBiasController = SceneAdaptiveBias.Controller()
+    @Volatile private var lastAeMeterAtMs = 0L
+    @Volatile private var lastBiasUpdateAtMs = 0L
+    @Volatile private var lastMeterP50 = 0f
+    @Volatile private var lastMeterP90 = 0f
+    @Volatile private var lastMeterP99 = 0f
+    @Volatile private var lastMeterBrightFrac = 0f
+    @Volatile private var loggedFirstMeter = false
+    @Volatile private var lastMeterLogAtMs = 0L
+    /** 最近一次黑帧 / 镜头遮挡时刻（elapsedRealtime），用于冻结偏置与拍照前守卫 */
+    @Volatile private var lastBlackFrameAtMs = -1_000_000L
+
     private class YuvProbeFrame {
         var ts: Long = -1L
         var p50: Int = -1
@@ -1060,6 +1098,17 @@ class Camera2Controller(private val context: Context) {
     /** 预览 AE 最近一次测光结果 —— 慢门决策的唯一输入 */
     @Volatile private var lastAeSec = 0f
     @Volatile private var lastAeIso = 0
+    /** 最近一次测光快照落定时的场景偏置（EV），慢门计划用它算偏置差 */
+    @Volatile private var lastAeBiasAtSnapshot = 0f
+    /** 快照写入时刻（elapsedRealtime）与「该快照是否可信」标记 */
+    @Volatile private var lastAeSnapshotAtMs = 0L
+    @Volatile private var lastAeSnapshotUsable = false
+    /** 预览 AE 连续处于 CONVERGED/LOCKED 的起始时刻（0 = 当前未收敛） */
+    @Volatile private var aeStableSinceMs = 0L
+    /** 最近一帧预览测光帧的时刻（elapsedRealtime）；用于判断测光流是否还活着 */
+    @Volatile private var lastMeterFrameAtMs = 0L
+    /** 快照写入时的预览中位亮度（与 lastAeSec/lastAeIso 同源）；校验快照是否已过时 */
+    @Volatile private var lastAeP50AtSnapshot = 0f
 
     /**
      * 是否已经拿到过 AE 收敛（CONVERGED / LOCKED）的读数。
@@ -1604,6 +1653,175 @@ class Camera2Controller(private val context: Context) {
     /** 预览流实际尺寸（start 时确定），点屏对焦坐标映射用 */
     private var previewSize: Size = Size(1920, 1440)
 
+    /**
+     * 当前用户 EV 档位（[FilmExposure.EV_STEP_EV] EV/档）对应的设备 AE 补偿 steps。
+     *
+     * 12-30 根因修复：S25U `CONTROL_AE_COMPENSATION_STEP=(1/10)`，直接把 ±3 档当
+     * steps 下发只有 ±0.3 EV。所有下发点统一走这里换算，默认 0 档仍下发 0，
+     * 不改现有成像基线。
+     */
+    private fun userEvCompSteps(): Int {
+        val sceneBias = if (NativeBaseline.isOn(context)) 0f else sceneBiasController.biasEv
+        return FilmExposure.aeCompStepsFor(
+            exposureComp * FilmExposure.EV_STEP_EV + sceneBias + brightSceneBiasEv(),
+            aeCompStep.numerator.toFloat() / aeCompStep.denominator
+        )
+    }
+
+    /**
+     * 亮场景 AE 收紧热调（工程标定覆盖用，文件不存在 = 0）。
+     *
+     * 场景偏置由 [SceneAdaptiveBias] 按预览亮度自适应（暗/中 0 EV、亮场景最多 -1.0 EV）；
+     * 外部私有目录 `ae_bright_bias_ev.txt` 可写真实 EV 叠加额外偏置，并入 [userEvCompSteps]
+     * 统一换算到预览与拍照帧。12-30 实拍取证：只改 still capture 的 AE 补偿时，S25U HAL
+     * 沿用预览已收敛的 (ISO, 快门)，曝光量几乎不变（ISO127@0.125s → ISO133@0.1248s），
+     * 必须让预览 AE 也收敛到目标 EV 才能真实收紧硬件曝光。
+     */
+    private fun brightSceneBiasEv(): Float = runCatching {
+        java.io.File(context.getExternalFilesDir(null), "ae_bright_bias_ev.txt")
+            .takeIf { it.isFile }?.readText()?.trim()?.toFloatOrNull()
+            ?.coerceIn(-2f, 2f) ?: 0f
+    }.getOrDefault(0f)
+
+    /**
+     * 预览低分辨率 YUV Y 平面的中心 70% 亮度直方图（步长 4，约 3.4k 样本）。
+     * 与成片中心裁切口径一致；绝对定位读 ByteBuffer，不动 position，避免并发问题。
+     * 返回 256 桶直方图（总数 = 样本数）；统计分位数与高光占比在 [onAeMeterFrame] 里做，
+     * 因为「高光挤压」要在当前总补偿下换算成 0 EV 等效亮部占比，必须能看到直方图。
+     */
+    private fun measurePreviewLumaHist(img: Image): IntArray? {
+        val w = img.width
+        val h = img.height
+        if (w < 8 || h < 8) return null
+        val plane = img.planes[0]
+        val buf = plane.buffer
+        val rowStride = plane.rowStride
+        val pxStride = plane.pixelStride
+        val hist = IntArray(256)
+        val x0 = w * 15 / 100
+        val x1 = w * 85 / 100
+        val y0 = h * 15 / 100
+        val y1 = h * 85 / 100
+        var total = 0
+        var y = y0
+        while (y < y1) {
+            val rowBase = y * rowStride
+            var x = x0
+            while (x < x1) {
+                hist[buf.get(rowBase + x * pxStride).toInt() and 0xFF]++
+                total++
+                x += 4
+            }
+            y += 4
+        }
+        return if (total == 0) null else hist
+    }
+
+    /**
+     * 预览测光回调：只在 AE 已收敛、非闪光/手动曝光期间更新场景偏置，
+     * 且 1s 稳定窗 + 0.15 EV 迟滞 + 每次变化后清 EMA，避免 HAL AE 收敛延迟导致来回跳。
+     * 偏置变化必须同步重发 repeating 预览请求，否则 HAL 沿用旧曝光（12-30 实锤）。
+     */
+    private fun onAeMeterFrame(hist: IntArray) {
+        var total = 0
+        for (c in hist) total += c
+        if (total <= 0) return
+        var acc = 0
+        var p50 = 0
+        var p90 = 0
+        var p99 = 0
+        for (v in 0..255) {
+            acc += hist[v]
+            if (p50 == 0 && acc >= total * 0.5f) p50 = v
+            if (p90 == 0 && acc >= total * 0.9f) p90 = v
+            if (p99 == 0 && acc >= total * 0.99f) p99 = v
+        }
+        val p50f = p50.toFloat()
+        val p90f = p90.toFloat()
+        val p99f = p99.toFloat()
+        lastMeterP50 = p50f
+        lastMeterP90 = p90f
+        lastMeterP99 = p99f
+        val now = android.os.SystemClock.elapsedRealtime()
+        lastMeterFrameAtMs = now
+        // 高光挤压：按当前总补偿把「接近 RAW 饱和」的灰阶阈值折算回当前预览应处的亮度，
+        // 统计该阈值以上像素占比。用 0 EV 等效占比而不是原始占比，是为了让控制器在
+        // 已施加 -1.0/-2.0 EV 时仍看到同一场景的真实亮部面积（不动点稳定，不来回跳）。
+        val compEv = exposureComp * FilmExposure.EV_STEP_EV +
+            sceneBiasController.biasEv + brightSceneBiasEv()
+        val brightThr = (SceneAdaptiveBias.BRIGHT_LUMA *
+            2f.pow(compEv / SceneAdaptiveBias.DISPLAY_GAMMA)).roundToInt().coerceIn(0, 255)
+        var brightCount = 0
+        for (v in brightThr..255) brightCount += hist[v]
+        val brightFrac = brightCount.toFloat() / total
+        lastMeterBrightFrac = brightFrac
+        // 黑帧（切工程控制台 / 遮挡镜头）时 p50,p90 会掉到 1~2，HAL AE 会误判暗光
+        // 把曝光推到 1/8s + ISO400；回到亮场景后若立刻按快门就是 +6EV 过曝、RAW 饱和。
+        // 黑帧期间及其后冷却窗内冻结场景偏置，等 HAL 重新收敛。
+        val blackFrame = p50f <= AE_BLACK_P50_MAX && p90f <= AE_BLACK_P90_MAX
+        if (blackFrame) lastBlackFrameAtMs = now
+        val blackCooldown = now - lastBlackFrameAtMs < AE_BLACK_COOLDOWN_MS
+        // 必须等到真实拿到 CONVERGED / LOCKED 才评估：开场前几帧 lastAeState 还是 null
+        // （ae=?），此时 AE 往往还停在启动曝光，拿它算偏置会先压 -1.0 EV 再被下一帧打回 0，
+        // 预览亮度来回闪一下（17:08 日志 0 → -1.0 → 0）。
+        val aeSettled = lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_CONVERGED ||
+            lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_LOCKED
+        val frozen = !aeSettled ||
+            lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_PRECAPTURE ||
+            blackFrame || blackCooldown ||
+            ttlMetering || ttlSecondPass || flashFrameArmed || orchestratedFlashSync ||
+            manualIso != null || manualExposure != null
+        if (!loggedFirstMeter || now - lastMeterLogAtMs >= 2000L) {
+            loggedFirstMeter = true
+            lastMeterLogAtMs = now
+            appendSceneBiasLog(p50f, p90f, p99f, brightFrac, userEvCompSteps(), frozen)
+        }
+        if (frozen) return
+        // 工程控制台「引擎原生基线」开启：不施加、不更新场景偏置，回到原生自动曝光。
+        // 同时清掉控制器状态，等切回当前版时从 0 EV 重新起算，不残留旧偏置。
+        if (NativeBaseline.isOn(context)) {
+            if (sceneBiasController.biasEv != 0f) sceneBiasController.reset()
+            return
+        }
+        // 12-31 夜间三组实测：400ms 内 HAL AE 尚未收敛完就做下一次判断，偏置在
+        // 0 / -0.5 EV 间来回跳（预览亮度抖动）。改为等 AE 收敛 + 1s 稳定窗，
+        // 并在每次偏置变化后清空跨曝光 EMA，让它单调收敛到不动点。
+        if (now - lastBiasUpdateAtMs < 1000L) return
+        val nonSceneEv = exposureComp * FilmExposure.EV_STEP_EV + brightSceneBiasEv()
+        if (!sceneBiasController.onFrame(p50f, p90f, p99f, brightFrac, nonSceneEv)) return
+        lastBiasUpdateAtMs = now
+        sceneBiasController.resetEma()
+        val steps = userEvCompSteps().coerceIn(aeCompRange.first, aeCompRange.last)
+        previewRequestBuilder?.let { builder ->
+            builder.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, steps)
+            runCatching {
+                captureSession?.setRepeatingRequest(builder.build(), previewMetaCallback, backgroundHandler)
+            }.onFailure { android.util.Log.w(TAG, "场景自适应偏置 repeating 下发失败", it) }
+        }
+        appendSceneBiasLog(p50f, p90f, p99f, brightFrac, steps, false)
+        android.util.Log.i(
+            TAG,
+            "场景自适应偏置：p50=$p50 p90=$p90 p99=$p99 bright=${"%.1f".format(brightFrac * 100)}% " +
+                "bias=${sceneBiasController.biasEv}EV steps=$steps"
+        )
+    }
+
+    /** 工程取证日志：首帧 + 每 2s 采样 + 每次偏置变化，超过 100KB 自动轮转 */
+    private fun appendSceneBiasLog(
+        p50: Float, p90: Float, p99: Float, brightFrac: Float, steps: Int, frozen: Boolean,
+    ) {
+        runCatching {
+            val f = java.io.File(context.getExternalFilesDir(null), "scene_bias_log.txt")
+            if (f.length() > 100_000L) f.writeText("")
+            f.appendText(
+                "${System.currentTimeMillis()} p50=${p50.toInt()} p90=${p90.toInt()} " +
+                    "p99=${p99.toInt()} bright=${"%.2f".format(java.util.Locale.US, brightFrac * 100)}% " +
+                    "bias=${sceneBiasController.biasEv} dial=$exposureComp steps=$steps " +
+                    "ae=${lastAeState ?: "?"}${if (frozen) " FROZEN" else ""}\n"
+            )
+        }
+    }
+
     fun setExposureComp(comp: Int) {
         // v81：值没变就不要重发 repeating。切闪光灯档位会连着调
         // setManualIso / setManualExposure / setExposureComp，三次都是旧值，
@@ -1613,7 +1831,7 @@ class Camera2Controller(private val context: Context) {
         previewRequestBuilder?.let {
             it.set(
                 CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
-                comp.coerceIn(aeCompRange.first, aeCompRange.last)
+                userEvCompSteps().coerceIn(aeCompRange.first, aeCompRange.last)
             )
             captureSession?.setRepeatingRequest(it.build(), previewMetaCallback, backgroundHandler)
         }
@@ -1877,6 +2095,52 @@ class Camera2Controller(private val context: Context) {
                 yuvImageReader = null
             }
         }
+        // 场景自适应 AE：常驻低分辨率 YUV 预览测光流（长边 ≤320，3 帧缓冲）。
+        // 与路③（仅外闪同步时建、预览全尺寸）独立；创建失败则降级 0 EV（原生 AE），
+        // 不影响相机开启。每次开启相机重置控制器，避免沿用上一场景的偏置。
+        runCatching {
+            val scale = minOf(1f, 320f / maxOf(previewSize.width, previewSize.height))
+            val mw = maxOf(2, (previewSize.width * scale).toInt())
+            val mh = maxOf(2, (previewSize.height * scale).toInt())
+            aeMeterReader = ImageReader.newInstance(mw, mh, ImageFormat.YUV_420_888, 3).also { r ->
+                r.setOnImageAvailableListener({ reader ->
+                    val img = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+                    try {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastAeMeterAtMs < 150L) return@setOnImageAvailableListener
+                        lastAeMeterAtMs = now
+                        val hist = measurePreviewLumaHist(img) ?: return@setOnImageAvailableListener
+                        onAeMeterFrame(hist)
+                    } catch (e: Exception) {
+                        android.util.Log.w(TAG, "场景自适应测光帧异常", e)
+                    } finally {
+                        img.close()
+                    }
+                }, backgroundHandler)
+            }
+            android.util.Log.i(TAG, "场景自适应测光 reader 已创建 ${mw}x$mh")
+        }.onFailure { android.util.Log.w(TAG, "场景自适应测光 reader 创建失败，回退 0 EV", it) }
+        sceneBiasController.reset()
+        // 重开相机时清空测光快照与收敛计时：旧场景的读数不能带进新一轮慢门决策
+        lastAeSec = 0f
+        lastAeIso = 0
+        lastAeBiasAtSnapshot = 0f
+        lastAeSnapshotAtMs = 0L
+        lastAeSnapshotUsable = false
+        aeStableSinceMs = 0L
+        lastAeMeterAtMs = 0L
+        lastMeterFrameAtMs = 0L
+        lastAeP50AtSnapshot = 0f
+        lastAeState = null
+        hasConvergedAe = false
+        lastBiasUpdateAtMs = 0L
+        loggedFirstMeter = false
+        lastMeterLogAtMs = 0L
+        lastBlackFrameAtMs = -1_000_000L
+        lastMeterP50 = 0f
+        lastMeterP90 = 0f
+        lastMeterP99 = 0f
+        lastMeterBrightFrac = 0f
         // 读取传感器方向
         val sensorOrientation = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
         android.util.Log.i("Camera2", "previewSize=$previewSize sensorOrientation=$sensorOrientation")
@@ -2349,11 +2613,14 @@ class Camera2Controller(private val context: Context) {
         rawImageReader?.let { outputs.add(it.surface) }
         // 调研路③：YUV surface 加入会话（常驻），让预览流持续出 YUV 帧进环形缓冲。
         yuvImageReader?.let { outputs.add(it.surface) }
+        // 场景自适应 AE：低分辨率预览测光流
+        aeMeterReader?.let { outputs.add(it.surface) }
 
         previewRequestBuilder = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
             addTarget(previewSurface)
             // 调研路③：预览流同时输出到 YUV reader（30fps 环形缓冲采帧）。
             yuvImageReader?.let { addTarget(it.surface) }
+            aeMeterReader?.let { addTarget(it.surface) }
             set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
             applyManualSettings(this)
             applyPreviewFlashSettings(this)
@@ -2773,7 +3040,7 @@ class Camera2Controller(private val context: Context) {
                 runCatching {
                     builder.set(
                         CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
-                        (exposureComp + evBiasSteps).coerceIn(aeCompRange.first, aeCompRange.last)
+                        (userEvCompSteps() + evBiasSteps).coerceIn(aeCompRange.first, aeCompRange.last)
                     )
                 }.onFailure { evBiasSteps = 0 }
             }
@@ -3150,6 +3417,16 @@ class Camera2Controller(private val context: Context) {
      * （提交后按实测延迟提前触发），行为不变。
      */
     private fun submitStillCapture(captureBuilder: CaptureRequest.Builder, slowShutter: Boolean = false) {
+        // 2027-01-01 过曝根因守卫：普通自动曝光拍照前必须等 HAL AE 收敛。
+        // 黑帧 / 切工程控制台后 HAL 先按暗光把曝光推到极限，未收敛就开快门会让
+        // DNG 饱和约 6 EV（同场景实测 1/8s ISO431 vs 正常 1/100s ISO86）。
+        // 外闪 / 慢门 / 手动曝光各有自己的锁定与 precapture 路径，不重复等待。
+        if (!flashEnabled && !externalFlashSync && !slowShutter &&
+            manualIso == null && manualExposure == null
+        ) {
+            gateAeConverged(captureBuilder, slowShutter, android.os.SystemClock.elapsedRealtime())
+            return
+        }
         // 调研路②：FEC8 回电门控。灯回电中就等到就绪（或超时兜底）再走正常触发链路。
         // 只在外闪档生效；readyGate 关闭 / 灯无回电通道时直接进入内部分支，零行为变化。
         if (readyGate && externalFlashSync && !slowShutter) {
@@ -3158,6 +3435,51 @@ class Camera2Controller(private val context: Context) {
             return
         }
         submitStillCaptureInner(captureBuilder, slowShutter)
+    }
+
+    /**
+     * 等 HAL AE 收敛（且脱离黑帧冷却窗）后再下发快门；超时兜底放行，绝不卡死拍照。
+     * 只服务普通自动曝光路径，闪光 / 慢门 / 手动曝光由各自分支处理。
+     */
+    private fun gateAeConverged(
+        captureBuilder: CaptureRequest.Builder,
+        slowShutter: Boolean,
+        startedAt: Long,
+    ) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val converged = hasConvergedAe &&
+            (lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_CONVERGED ||
+                lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_LOCKED)
+        val outOfBlack = now - lastBlackFrameAtMs >= AE_BLACK_COOLDOWN_MS
+        val meterValid = lastMeterP90 > AE_BLACK_P90_MAX
+        val biasSettled = now - lastBiasUpdateAtMs >= AE_BIAS_SETTLE_MS
+        // 场景偏置还在阶梯下调（0 → -1 → -2）时也等：否则开相机立刻按快门会拍到
+        // 只压了一半的曝光（17:03 自拍实测 bias 只到 -1.0，DNG 仍 3.2% 贴顶）。
+        // 但偏置目标在相邻档间微调（-1.2 ↔ -1.4）时 isSettled 会长期为 false，
+        // 01-01 17:32 两张自拍因此每张都白等满 2.6s 才超时放行；连续 600ms 没再
+        // 实际调整即视为已落地。
+        val biasAtTarget = sceneBiasController.isSettled ||
+            now - lastBiasUpdateAtMs >= AE_BIAS_SETTLE_MS * 2
+        if (converged && outOfBlack && meterValid && biasSettled && biasAtTarget) {
+            submitStillCaptureInner(captureBuilder, slowShutter)
+            return
+        }
+        val waited = now - startedAt
+        if (waited >= AE_CONVERGE_WAIT_MS) {
+            android.util.Log.w(
+                TAG,
+                "AE 收敛等待超时兜底放行：waited=${waited}ms ae=$lastAeState " +
+                    "p50=${lastMeterP50.toInt()} p90=${lastMeterP90.toInt()} " +
+                    "p99=${lastMeterP99.toInt()} " +
+                    "blackAgo=${now - lastBlackFrameAtMs}ms"
+            )
+            submitStillCaptureInner(captureBuilder, slowShutter)
+            return
+        }
+        backgroundHandler?.postDelayed(
+            { gateAeConverged(captureBuilder, slowShutter, startedAt) },
+            AE_CONVERGE_POLL_MS
+        ) ?: submitStillCaptureInner(captureBuilder, slowShutter)
     }
 
     /** 调研路②：轮询等 FEC8 就绪，超时兜底放行，避免回电期间触发导致闪光偏弱。 */
@@ -3393,7 +3715,7 @@ class Camera2Controller(private val context: Context) {
                 val preEvSteps = Math.round((FLASH_EV_BIAS + FLASH_SLOW_SYNC_EV) / preStepEv)
                 set(
                     CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
-                    (exposureComp + preEvSteps).coerceIn(aeCompRange.first, aeCompRange.last)
+                    (userEvCompSteps() + preEvSteps).coerceIn(aeCompRange.first, aeCompRange.last)
                 )
             }
             set(
@@ -3872,7 +4194,7 @@ class Camera2Controller(private val context: Context) {
             builder.set(CaptureRequest.CONTROL_AE_MODE, android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_ON)
             builder.set(
                 CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
-                exposureComp.coerceIn(aeCompRange.first, aeCompRange.last)
+                userEvCompSteps().coerceIn(aeCompRange.first, aeCompRange.last)
             )
         }
         // 对焦：模拟失焦用手动固定对焦距离；点屏后切 AUTO 并锁定焦点（T3 半按锁定手感）；
@@ -4141,15 +4463,31 @@ class Camera2Controller(private val context: Context) {
                 val converged =
                     aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_CONVERGED ||
                         aeState == android.hardware.camera2.CaptureResult.CONTROL_AE_STATE_LOCKED
+                val nowMono = android.os.SystemClock.elapsedRealtime()
+                val outOfBlack = nowMono - lastBlackFrameAtMs >= AE_BLACK_COOLDOWN_MS
+                // 连续收敛计时：慢门计划要求 AE 稳定一段时间，避免转动镜头途中拿
+                // 半路场景的读数定死手动曝光（17:22 门 1/9s → RAW 贴顶 17.5%）。
+                if (converged && outOfBlack) {
+                    if (aeStableSinceMs == 0L) aeStableSinceMs = nowMono
+                } else {
+                    aeStableSinceMs = 0L
+                }
                 // 12-06：只在 AE 收敛时更新「慢门 / 直闪 / TTL 共用的那一对读数」。
                 // 之前无条件写入，AE 还在 SEARCHING（场景刚变、点屏后重测光）时
                 // 慢门决策就吃半路读数 —— 这正是「每次可能过曝」的随机性来源。
                 // 兜底：设备从未报过收敛时照旧写入，否则读数恒 0 会让慢门与直闪
                 // 锁曝光整个失效。FLASH_REQUIRED 刻意不算收敛（预闪期会把环境
                 // 基线污染成闪光峰值，与 aeBaseline 的口径保持一致）。
+                // 2027-01-01：兜底写入只服务直闪锁曝光，快照标记为「不可用」，
+                // meteringSnapshot() 绝不把未收敛帧交给慢门/取景器。
                 if (converged || !hasConvergedAe) {
                     lastAeSec = exposureSec
                     lastAeIso = isoAe
+                    lastAeBiasAtSnapshot = sceneBiasController.biasEv + brightSceneBiasEv()
+                    lastAeSnapshotAtMs = nowMono
+                    // 记下快照落定时的预览亮度：慢门要确认「这对 (t, ISO) 就是眼前这个画面的读数」
+                    lastAeP50AtSnapshot = lastMeterP50
+                    lastAeSnapshotUsable = converged && outOfBlack
                     if (converged) hasConvergedAe = true
                 }
                 // 方案③：预闪窗口内预览流回调同样采样（最小乘积 = 闪光测光）
@@ -4219,8 +4557,59 @@ class Camera2Controller(private val context: Context) {
     // ---------------- 慢门：给上层（胶片曝光模型）的接口 ----------------
 
     /** 预览 AE 最近一次测光（曝光秒, ISO）。慢门决策的唯一输入，没有就返回 null */
-    fun meteringSnapshot(): Pair<Float, Int>? =
-        if (lastAeSec > 0f && lastAeIso > 0) lastAeSec to lastAeIso else null
+    fun meteringSnapshot(): Pair<Float, Int>? {
+        if (lastAeSec <= 0f || lastAeIso <= 0) return null
+        // 只交付「AE 收敛且非黑帧冷却」时写下的快照，且不能太旧（预览结果断了就别用）
+        if (!lastAeSnapshotUsable) return null
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastAeSnapshotAtMs > AE_SNAPSHOT_MAX_AGE_MS) return null
+        if (now - lastMeterFrameAtMs > AE_SNAPSHOT_MAX_AGE_MS) return null
+        if (now - lastBlackFrameAtMs < AE_BLACK_COOLDOWN_MS) return null
+        if (!snapshotMatchesCurrentLuma()) return null
+        return lastAeSec to lastAeIso
+    }
+
+    /**
+     * 快照与当前预览画面必须同源：快照落定时记录的 p50 要和最近一帧测光 p50 同档。
+     * 相机冷启动 / 镜头从暗处转向亮处时，HAL 可能先对着启动帧（暗画面）报 CONVERGED
+     * 并把启动曝光写进快照；画面已经亮起来而快照没跟上时，慢门会拿暗场景 EV 定出
+     * 1/8s 手动曝光（01-01 17:32 三张门 RAW 饱和 15.5~16.3%）。
+     * 判据与阈值见 [SlowMeterGuard]。
+     */
+    private fun snapshotMatchesCurrentLuma(): Boolean =
+        SlowMeterGuard.lumaConsistent(lastAeP50AtSnapshot, lastMeterP50)
+
+    /**
+     * 慢门计划是否已就绪：快照可信（同源 + 新鲜）+ 当前 AE 连续收敛 ≥ [AE_STABLE_FOR_SLOW_MS] +
+     * 场景偏置已落定。上层按它决定「立即拍」还是「等测光稳定再拍」。
+     */
+    fun isMeteringReadyForSlow(): Boolean {
+        if (meteringSnapshot() == null) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastBlackFrameAtMs < AE_BLACK_COOLDOWN_MS) return false
+        // 预览贴顶（大面积过曝）时 AE 还没把画面拉回可拍区间，不能拿它定慢门
+        if (!SlowMeterGuard.meterInRange(lastMeterP50, lastMeterP90)) return false
+        if (now - lastMeterFrameAtMs > AE_STABLE_FOR_SLOW_MS) return false
+        val converged =
+            lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_CONVERGED ||
+                lastAeState == android.hardware.camera2.CameraMetadata.CONTROL_AE_STATE_LOCKED
+        if (!converged || aeStableSinceMs <= 0L) return false
+        if (now - aeStableSinceMs < AE_STABLE_FOR_SLOW_MS) return false
+        // 偏置稳定：已停在不动点，或已连续一个稳定窗没再实际调整。
+        // 后者是关键：偏置在 -1.2 / -1.4 间微调时 isSettled 长期为 false，
+        // 01-01 17:32 两张自拍为此各等满 2.6s 超时、被迫退回普通曝光（没拍出慢门）。
+        return sceneBiasController.isSettled ||
+            now - lastBiasUpdateAtMs >= AE_STABLE_FOR_SLOW_MS
+    }
+
+    /**
+     * 慢门计划用：当前场景偏置相对测光快照落定时偏置的差（EV）。
+     * 慢门手动曝光按快照的 EV100 算，等价于沿用快照那一刻的偏置；若此后偏置又压暗
+     * （如 0 → -1.0 EV），不补偿就会比当前 AE 意图亮一整档 —— 17:16~17:17 慢门帧
+     * RAW 贴顶 4%~14.7% 的根因。取向「当前/目标两者更暗的一个」守住高光。
+     */
+    fun meteringBiasDeltaEv(): Float =
+        (sceneBiasController.effectiveBiasEv + brightSceneBiasEv()) - lastAeBiasAtSnapshot
 
     /** 主摄光圈（f 值）：把 AE 的曝光量还原成场景亮度要用它 */
     fun aperture(): Float = apertureValue
@@ -4250,6 +4639,8 @@ class Camera2Controller(private val context: Context) {
         }
         yuvImageReader?.close()
         yuvImageReader = null
+        aeMeterReader?.close()
+        aeMeterReader = null
         // 汇合中的碎片一并丢弃（Image 必须关，否则 HAL 缓冲泄漏）
         pendingShot?.rawImage?.close()
         pendingShot = null

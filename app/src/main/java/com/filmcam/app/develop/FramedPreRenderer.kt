@@ -134,6 +134,7 @@ object FramedPreRenderer {
                 params
             }
             val gain = mother.rawGainEv.toDouble()
+            val importedFrame = ShotMeta.isImportedShot(mother.shotJson)
             val rawOk = SpektraProcessor.processRawFrame(
                 context, mother.rawPath, rawParams, out.absolutePath,
                 fallbackParamsJsons = fallbacks.map {
@@ -141,7 +142,7 @@ object FramedPreRenderer {
                     if (mother.rawParamsJson.isNotBlank()) p = SpektraProcessor.withFixedPrintExposure(p)
                     p
                 },
-                zoomRatio = shot?.zoom ?: 0f,
+                zoomRatio = if (importedFrame) 1f else shot?.zoom ?: 0f,
                 gainEv = gain,
             ).ok
             // 🔴RAW 竖拍方向（真机 11-18）：LibRaw 不应用 DNG 方向标签，引擎输出
@@ -246,16 +247,19 @@ object FramedPreRenderer {
             bmp.recycle(); r
         } else bmp
         try {
-            val gate = FilmStockMapper.FilmGate.fromKey(ShotMeta.fromJson(mother.shotJson)?.gate)
-            val aspect = FilmStockMapper.gateAspectOf(gate, oriented.width < oriented.height)
-            val crop = FilmStockMapper.gateCrop(oriented.width, oriented.height, aspect)
-            if (crop.cropped) {
-                val gated = Bitmap.createBitmap(crop.w, crop.h, Bitmap.Config.ARGB_8888)
-                android.graphics.Canvas(gated).drawBitmap(
-                    oriented, -crop.x.toFloat(), -crop.y.toFloat(), android.graphics.Paint()
-                )
-                oriented.recycle()
-                oriented = gated
+            // 导入帧保留原始画幅：不按片门裁切。
+            if (!ShotMeta.isImportedShot(mother.shotJson)) {
+                val gate = FilmStockMapper.FilmGate.fromKey(ShotMeta.fromJson(mother.shotJson)?.gate)
+                val aspect = FilmStockMapper.gateAspectOf(gate, oriented.width < oriented.height)
+                val crop = FilmStockMapper.gateCrop(oriented.width, oriented.height, aspect)
+                if (crop.cropped) {
+                    val gated = Bitmap.createBitmap(crop.w, crop.h, Bitmap.Config.ARGB_8888)
+                    android.graphics.Canvas(gated).drawBitmap(
+                        oriented, -crop.x.toFloat(), -crop.y.toFloat(), android.graphics.Paint()
+                    )
+                    oriented.recycle()
+                    oriented = gated
+                }
             }
             // 🔴复刻冲洗期输入侧反 ISP 归一化（与母片同色，根因修复）
             restoreJpegInput(oriented, mother.inputEv, mother.normK)

@@ -33,6 +33,8 @@ class PhotoViewerActivity : AppCompatActivity() {
         const val EXTRA_POSITION = "extra_position"
         /** 标定列表传入的逐帧 ShotMeta JSON：未冲洗底片没有 UserComment.shot，靠它照常显示标定行。 */
         const val EXTRA_CALIB_SHOTS = "extra_calib_shots"
+        /** 退出时把当前正在看的那张 URI 交回暗房网格，方便回到上次位置附近继续看片。 */
+        const val EXTRA_RESULT_URI = "extra_result_uri"
     }
 
     private lateinit var uris: List<String>
@@ -107,6 +109,19 @@ class PhotoViewerActivity : AppCompatActivity() {
                 if (panelVisible) renderPanel(position)
             }
         })
+    }
+
+    /** 返回键 / 系统返回手势 / finish() 都走这里：把当前看的那张交回暗房网格。 */
+    override fun finish() {
+        if (::uris.isInitialized && ::viewPager.isInitialized &&
+            viewPager.currentItem in uris.indices
+        ) {
+            setResult(
+                RESULT_OK,
+                Intent().putExtra(EXTRA_RESULT_URI, uris[viewPager.currentItem])
+            )
+        }
+        super.finish()
     }
 
     /**

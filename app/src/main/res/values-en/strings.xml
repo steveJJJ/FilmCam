@@ -269,6 +269,8 @@ Memory available: %10$d MB / %11$d MB total
     <string name="calib_frame_developed">Developed photo</string>
     <string name="eng_calib_scope">Calibration scope</string>
     <string name="eng_calib_scope_hint">Samples (sample list / good-bad marks) are logged in external flash mode only by default; switch to all photos to issue sample ids for every frame (power/distance remain flash-only).</string>
+    <string name="eng_native_baseline">Native engine baseline A/B</string>
+    <string name="eng_native_baseline_hint">On = disable tone curve and adaptive AE, use raw engine output; Off = current version</string>
     <string name="calib_scope_ext">External flash only</string>
     <string name="calib_scope_all">All photos</string>
     <string name="gallery_import_pick_film">Load which film?</string>

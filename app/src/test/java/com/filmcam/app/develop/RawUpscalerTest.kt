@@ -42,6 +42,8 @@ class RawUpscalerTest {
         assertFalse("无 zoom 字段不放大", RawUpscaler.shouldUpscale("""{}"""))
         assertFalse("空 shotJson 不放大", RawUpscaler.shouldUpscale(null))
         assertTrue("RAW zoom>1 放大", RawUpscaler.shouldUpscale("""{"zoom":1.5715276}"""))
+        // 导入帧即便带了变焦字段也不裁不放大
+        assertFalse("导入帧不放大", RawUpscaler.shouldUpscale("""{"zoom":1.5715276,"imp":true}"""))
     }
 
     @Test

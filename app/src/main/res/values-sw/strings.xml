@@ -302,6 +302,8 @@ ISO500 · zimesalia %2$d</string>
     <string name="calib_frame_developed">Picha iliyotengenezwa</string>
     <string name="eng_calib_scope">Wigo wa kurekodi kalibra</string>
     <string name="eng_calib_scope_hint">Sampuli za kalibra (maktaba ya sampuli / alama nzuri-mbaya) kwa chaguo-msingi hurekodiwa tu kwenye kiwango cha «flash ya nje»; ukibadilisha kwenye picha zote, kila picha hutuma kitambulisho cha sampuli (nguvu/umbali bado ni vya flash tu).</string>
+    <string name="eng_native_baseline">Msingi asilia wa injini A/B</string>
+    <string name="eng_native_baseline_hint">Washa = zima mkondo wa toni na AE badilifu, tumia matokeo asilia ya injini</string>
     <string name="calib_scope_ext">Kiwango cha flash ya nje tu</string>
     <string name="calib_scope_all">Picha zote</string>
     <string name="gallery_import_pick_film">Filamu gani iwekwe?</string>

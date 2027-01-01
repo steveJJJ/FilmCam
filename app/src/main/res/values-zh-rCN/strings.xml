@@ -279,6 +279,8 @@ App 版本：%1$s (%2$d)
     <string name="calib_frame_developed">已冲洗成片</string>
     <string name="eng_calib_scope">标定记录范围</string>
     <string name="eng_calib_scope_hint">标定样本（样本库/好差标记）默认只在「外置闪光」档记录；切到所有照片后任何档都会发样本 id（功率/距离仍为闪光专属）。</string>
+    <string name="eng_native_baseline">引擎原生基线 A/B</string>
+    <string name="eng_native_baseline_hint">开 = 关闭末端影调曲线与自适应 AE，回到引擎原生输出；关 = 当前版</string>
     <string name="calib_scope_ext">仅外置闪光档</string>
     <string name="calib_scope_all">所有照片</string>
     <string name="gallery_import_pick_film">装哪卷胶卷？</string>

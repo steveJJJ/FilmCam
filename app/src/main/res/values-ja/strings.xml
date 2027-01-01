@@ -279,6 +279,8 @@ adb logcat の抜粋（任意。PC で adb logcat | findstr FILMCAM を実行し
     <string name="calib_frame_developed">現像済みの仕上がり</string>
     <string name="eng_calib_scope">キャリブレーション記録の範囲</string>
     <string name="eng_calib_scope_hint">見本（見本リスト / 良不良のマーク）は既定では「外置フラッシュ」档でのみ記録されます。すべての写真に切り替えると、どの档でも見本 ID が発行されます（功率 / 距離はフラッシュ専用のままです）</string>
+    <string name="eng_native_baseline">エンジン原生ベースライン A/B</string>
+    <string name="eng_native_baseline_hint">ON = トーンカーブと適応AEを停止し、エンジン原生出力に戻す</string>
     <string name="calib_scope_ext">外置フラッシュ档のみ</string>
     <string name="calib_scope_all">すべての写真</string>
     <string name="gallery_import_pick_film">どのフィルムを装填しますか？</string>

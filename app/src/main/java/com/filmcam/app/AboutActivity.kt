@@ -605,6 +605,7 @@ class AboutActivity : AppCompatActivity() {
         val rowWaist = view.findViewById<View>(R.id.rowEngWaist)
         val rowDarkroomV2 = view.findViewById<View>(R.id.rowEngDarkroomV2)
         val rowCalib = view.findViewById<View>(R.id.rowEngCalib)
+        val rowNativeBaseline = view.findViewById<View>(R.id.rowEngNativeBaseline)
 
         /** 绑定一行「名称 + 说明」，返回右侧读数 TextView */
         fun bindRow(row: View, labelRes: Int, hintRes: Int): TextView {
@@ -629,6 +630,18 @@ class AboutActivity : AppCompatActivity() {
         val tvDarkroomV2 = bindRow(rowDarkroomV2, R.string.eng_darkroom_v2, R.string.eng_darkroom_v2_hint)
         tvDarkroomV2.text = getString(R.string.eng_darkroom_v2_on)
         val tvCalib = bindRow(rowCalib, R.string.eng_calib_scope, R.string.eng_calib_scope_hint)
+        val tvNativeBaseline = bindRow(
+            rowNativeBaseline,
+            R.string.eng_native_baseline,
+            R.string.eng_native_baseline_hint
+        )
+        fun nativeBaselineOn(): Boolean = prefs.getBoolean(
+            com.filmcam.app.camera.NativeBaseline.PREF_KEY, false
+        )
+        fun refreshNativeBaseline() {
+            tvNativeBaseline.text = if (nativeBaselineOn()) "ON" else "OFF"
+        }
+        refreshNativeBaseline()
 
         // 标定样本记录范围（11-23）：仅外置闪光档（默认，标定为外闪 TTL 服务）/ 所有照片
         fun calibScope(): String = prefs.getString("calibScope", "ext") ?: "ext"
@@ -793,6 +806,15 @@ class AboutActivity : AppCompatActivity() {
         rowCalib.setOnClickListener {
             tick(20, 160)
             saveCalibScope(if (calibScope() == "all") "ext" else "all")
+        }
+
+        // 引擎原生基线 A/B：关 = 当前版（末端影调曲线 + 自适应 AE），开 = 引擎原生输出
+        rowNativeBaseline.setOnClickListener {
+            tick(20, 160)
+            prefs.edit().putBoolean(
+                com.filmcam.app.camera.NativeBaseline.PREF_KEY, !nativeBaselineOn()
+            ).apply()
+            refreshNativeBaseline()
         }
 
         // 工程师模式开关：关掉 = 这些旋钮重新藏起来，入口回到"连点 10 次"

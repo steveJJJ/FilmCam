@@ -84,6 +84,14 @@ data class ShotMeta(
     val calibP50: Int = 0,
     /** 是否 Pro 手动档拍摄（手动 ISO/快门接管）。 */
     val calibManual: Boolean = false,
+    /**
+     * 导入帧（用户从相册/系统相机导入的 RAW 或 JPEG），不是本机镜头拍出来的。
+     *
+     * 机身拍摄的帧要在冲洗时套 T3 35mm 视角裁切（zoom）与 135 片门裁切（3:2），
+     * 因为取景框就是按裁后的画面画的；但导入照片的原始构图是用户自己定的，
+     * 套任何裁切都会把画面切掉一块，所以导入帧一律保留原始画幅、不裁。
+     */
+    val imported: Boolean = false,
 ) {
 
     fun toJson(): String = JSONObject().apply {
@@ -112,9 +120,19 @@ data class ShotMeta(
         if (calibAmbSec > 0f) put("cas", calibAmbSec.toDouble())
         if (calibP50 > 0) put("cp5", calibP50)
         if (calibManual) put("cma", true)
+        if (imported) put("imp", true)
     }.toString()
 
     companion object {
+        /**
+         * 这一帧是不是导入帧（要用原始画幅、不裁 zoom/片门）。
+         *
+         * 新导入的帧带 `"imp":true`；**旧版导入的帧没有 shot 记录**（导入时原本就不写
+         * shotJson），空串沿用「导入」语义保持向后兼容。
+         */
+        fun isImportedShot(raw: String?): Boolean =
+            raw.isNullOrBlank() || fromJson(raw)?.imported == true
+
         fun fromJson(raw: String?): ShotMeta? {
             if (raw.isNullOrBlank()) return null
             return try {
@@ -144,6 +162,7 @@ data class ShotMeta(
                     calibAmbSec = o.optDouble("cas", 0.0).toFloat(),
                     calibP50 = o.optInt("cp5", 0),
                     calibManual = o.optBoolean("cma", false),
+                    imported = o.optBoolean("imp", false),
                 )
             } catch (_: Exception) {
                 null

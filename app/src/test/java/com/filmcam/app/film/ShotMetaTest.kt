@@ -54,6 +54,19 @@ class ShotMetaTest {
     }
 
     @Test
+    fun `导入帧标记往返且默认不为导入`() {
+        val imported = ShotMeta(imported = true)
+        assertTrue(ShotMeta.fromJson(imported.toJson())!!.imported)
+        assertFalse(ShotMeta.fromJson("""{"flash":"OFF"}""")!!.imported)
+        // 空 shot 记录 = 旧版导入帧，沿用导入语义（保留原始画幅、不裁切）
+        assertTrue(ShotMeta.isImportedShot(null))
+        assertTrue(ShotMeta.isImportedShot(""))
+        assertTrue(ShotMeta.isImportedShot(imported.toJson()))
+        // 内置拍摄帧有 shot 记录且不带 imp，仍需套变焦/片门裁切
+        assertFalse(ShotMeta.isImportedShot("""{"flash":"OFF","zoom":1.52}"""))
+    }
+
+    @Test
     fun `变焦比随帧落盘并往返`() {
         // 这一张实际下发的 CONTROL_ZOOM_RATIO：冲洗端按帧补裁 RAW 的 ActiveArea，
         // 不能依赖「相机是否刚在这个进程里初始化过」

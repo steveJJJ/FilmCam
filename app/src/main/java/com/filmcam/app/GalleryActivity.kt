@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Parcelable
 import android.provider.MediaStore
 import android.text.Spannable
 import android.text.SpannableString
@@ -43,6 +44,8 @@ class GalleryActivity : AppCompatActivity() {
         const val MAX_IMPORT_FRAMES = 36
         /** 导入照片的像素上限：超过就降采样，别拿 50MP 去喂引擎 */
         const val MAX_IMPORT_PIXELS = 24_000_000
+        /** 进程/配置重建时暂存网格滚动状态 */
+        const val KEY_GALLERY_LAYOUT_STATE = "galleryLayoutState"
     }
 
     private lateinit var rvGallery: RecyclerView
@@ -75,9 +78,33 @@ class GalleryActivity : AppCompatActivity() {
     /** 陈旧完成态（上一轮留下的）只要静默对齐一次数据，不必反复刷 */
     private var staleDoneRefreshed = false
 
+    /** 当前网格绑定的成片 URI 列表：列表没变就绝不重建 adapter，否则滚动位置归零 */
+    private var currentPhotoUris: List<Uri> = emptyList()
+
+    /** 从看片页返回时希望网格定位到的成片 URI（仅在视野外才滚动） */
+    private var pendingReturnUri: String? = null
+
+    /** 进程/配置重建时暂存 RecyclerView 滚动状态，首次填充数据后应用 */
+    private var pendingGalleryLayoutState: Parcelable? = null
+
+    /** 看片页返回时带回当前正在看的那张，网格顺势定位到附近，不用再往下滑 */
+    private val openPhotoViewer = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            pendingReturnUri = result.data?.getStringExtra(PhotoViewerActivity.EXTRA_RESULT_URI)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_gallery)
+        pendingGalleryLayoutState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            savedInstanceState?.getParcelable(KEY_GALLERY_LAYOUT_STATE, Parcelable::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            savedInstanceState?.getParcelable(KEY_GALLERY_LAYOUT_STATE)
+        }
 
         // 边到边：整页顶部/底部让出状态栏与导航栏
         val gRoot = com.filmcam.app.ui.EdgeToEdge.contentRoot(this)
@@ -240,6 +267,10 @@ class GalleryActivity : AppCompatActivity() {
             val frame = readPhotoAsFrame(uri, stockId, printId) ?: continue
             UndevelopedFilmStore.saveFrame(
                 roll.rollId, frame.bytes, frame.takenAtMs, null, frame.orientation,
+                // 导入帧打上 imported 标记：冲洗/导出时保留原始画幅。
+                // 不标的话没有任何 shot 记录 → 会被当成内置拍摄帧套 1.52× 变焦与 3:2
+                // 片门裁切，导入照片四周被切掉一圈（用户实测反馈的「导出的图片被裁切」）。
+                shotJson = com.filmcam.app.film.ShotMeta(imported = true).toJson(),
                 rawDng = frame.rawFile,
             )
             count++
@@ -420,6 +451,15 @@ class GalleryActivity : AppCompatActivity() {
         com.filmcam.app.develop.DevelopmentState.removeListener(devStateListener)
         cancelDevBarAutoHide()
         super.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelable(
+            KEY_GALLERY_LAYOUT_STATE, rvGallery.layoutManager?.onSaveInstanceState()
+        )
+        // 已交给框架保管，避免 loadPhotos 重复应用旧状态
+        pendingGalleryLayoutState = null
     }
 
     override fun onResume() {
@@ -747,11 +787,56 @@ class GalleryActivity : AppCompatActivity() {
         if (photos.isEmpty()) {
             tvEmpty.visibility = View.VISIBLE
             rvGallery.visibility = View.GONE
-        } else {
-            tvEmpty.visibility = View.GONE
-            rvGallery.visibility = View.VISIBLE
-            rvGallery.adapter = GalleryAdapter(photos)
+            currentPhotoUris = emptyList()
+            pendingGalleryLayoutState = null
+            return
         }
+        tvEmpty.visibility = View.GONE
+        rvGallery.visibility = View.VISIBLE
+
+        // 从看片页返回时 onResume 会调到这里。列表内容没变就绝不换 adapter ——
+        // 换 adapter 会重置 RecyclerView 布局状态，滑动位置直接跳回顶部。
+        if (photos == currentPhotoUris && rvGallery.adapter != null) {
+            applyPendingReturnScroll()
+            return
+        }
+
+        val lm = rvGallery.layoutManager as? GridLayoutManager
+        // 列表确实变了（新出片/删片）时，按「原来第一张可见的 URI」锚定恢复，
+        // 不按 index：新片插在顶部会让 index 整体漂移，URI 锚点不会。
+        val anchor = if (rvGallery.adapter != null && currentPhotoUris.isNotEmpty()) {
+            val first = lm?.findFirstVisibleItemPosition() ?: RecyclerView.NO_POSITION
+            if (first != RecyclerView.NO_POSITION) {
+                val top = lm?.findViewByPosition(first)?.top ?: 0
+                GalleryScrollAnchor(currentPhotoUris.getOrNull(first)?.toString(), first, top)
+            } else null
+        } else null
+        val savedState = pendingGalleryLayoutState
+        pendingGalleryLayoutState = null
+
+        currentPhotoUris = photos
+        rvGallery.adapter = GalleryAdapter(photos)
+
+        when {
+            anchor != null -> {
+                val target = anchor.resolve(photos.map { it.toString() })
+                if (target != null) lm?.scrollToPositionWithOffset(target.position, target.offset)
+            }
+            savedState != null -> lm?.onRestoreInstanceState(savedState)
+        }
+        applyPendingReturnScroll()
+    }
+
+    /** 看片页返回：若正在看的那张不在视野内，滚到它所在行的行首，方便继续看附近照片。 */
+    private fun applyPendingReturnScroll() {
+        val targetUri = pendingReturnUri ?: return
+        pendingReturnUri = null
+        val lm = rvGallery.layoutManager as? GridLayoutManager ?: return
+        val idx = currentPhotoUris.indexOfFirst { it.toString() == targetUri }
+        if (idx < 0) return
+        if (idx in lm.findFirstVisibleItemPosition()..lm.findLastVisibleItemPosition()) return
+        val rowStart = (idx / lm.spanCount).coerceAtLeast(0) * lm.spanCount
+        lm.scrollToPositionWithOffset(rowStart, 0)
     }
 
     inner class GalleryAdapter(private val items: List<Uri>) :
@@ -785,7 +870,7 @@ class GalleryActivity : AppCompatActivity() {
                     // iv 就是网格里被点的那张正方形缩略图，起点矩形即它的可见范围。
                     val opts = ActivityOptionsCompat.makeScaleUpAnimation(
                         iv, 0, 0, iv.width, iv.height)
-                    startActivity(intent, opts.toBundle())
+                    openPhotoViewer.launch(intent, opts)
                 }
             }
             return holder
@@ -799,5 +884,24 @@ class GalleryActivity : AppCompatActivity() {
         }
 
         override fun getItemCount() = items.size
+    }
+}
+
+/**
+ * 网格刷新时的滚动锚点：以「原来第一张可见的 URI」为准，列表顶部插入新片也不漂移。
+ * 纯 Kotlin，便于 JVM 单测覆盖。
+ */
+internal data class GalleryScrollAnchor(
+    val uriKey: String?,
+    val position: Int,
+    val top: Int,
+) {
+    data class Target(val position: Int, val offset: Int)
+
+    fun resolve(newKeys: List<String>): Target? {
+        if (newKeys.isEmpty() || position < 0) return null
+        val byUri = uriKey?.let { newKeys.indexOf(it) } ?: -1
+        val idx = if (byUri >= 0) byUri else position.coerceAtMost(newKeys.lastIndex)
+        return Target(idx, top)
     }
 }

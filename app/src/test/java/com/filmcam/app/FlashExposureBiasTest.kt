@@ -60,8 +60,8 @@ class FlashExposureBiasTest {
             fn.contains("Math.round((FLASH_EV_BIAS + FLASH_SLOW_SYNC_EV) / stepEv)"))
         assertTrue("非零档才写 AE_EXPOSURE_COMPENSATION",
             fn.contains("if (evBiasSteps != 0)"))
-        assertTrue("写的是用户 EV + 偏置档数",
-            fn.contains("(exposureComp + evBiasSteps)"))
+        assertTrue("写的是用户 EV 按设备步长换算后的 steps + 偏置档数",
+            fn.contains("(userEvCompSteps() + evBiasSteps)"))
         assertTrue("仍要夹在设备真实 AE 范围内",
             fn.contains("coerceIn(aeCompRange.first, aeCompRange.last)"))
     }

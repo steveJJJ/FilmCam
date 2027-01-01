@@ -78,13 +78,19 @@ class OutputStyleTest {
     }
 
     @Test
-    fun printStyle_isNotScanAndCarriesNoScannerParams() {
+    fun printStyle_isNotScanAndSharesWhitePointCorrection() {
         val o = json(FilmStockMapper.OutputStyle.PRINT)
         assertFalse("印相档不该加 scan_film", o.optBoolean("scan_film", false))
         assertFalse(o.has("scanner_lens_blur"))
-        assertFalse(o.has("scanner_white_correction"))
         assertFalse(o.has("contrast_mask_active"))
-        assertFalse(o.has("scene_latitude_active"))
+        assertFalse(o.has("y_filter_shift"))
+        assertFalse(o.has("density_curve_gamma"))
+        // 12-28 三档曝光基线统一：白点修正三档共有，印相档不再把高光钉死在 216 窄带
+        assertTrue(o.getBoolean("scanner_white_correction"))
+        // 12-29 高光宽容度肩部同样三档共有：白点拉伸后仍需把 210–225 窄带展开出层次
+        assertTrue(o.getBoolean("scene_latitude_active"))
+        assertEquals(FilmStockMapper.HIGHLIGHT_SHOULDER_KNEE.toDouble(), o.getDouble("scene_latitude_highlight_knee"), 1e-6)
+        assertEquals(FilmStockMapper.HIGHLIGHT_SHOULDER_ROOM.toDouble(), o.getDouble("scene_latitude_highlight_room"), 1e-6)
         // 印相档必须带相纸，否则放大机那段没有介质
         assertEquals("kodak_portra_endura", o.getString("print_stock"))
     }
@@ -187,7 +193,7 @@ class OutputStyleTest {
             assertTrue("$style 完整档应带层间效应", full.has("dir_couplers_amount"))
             assertFalse("$style 保守档不带滤色片", safe.has("y_filter_shift"))
             assertFalse("$style 保守档不带 gamma", safe.has("density_curve_gamma"))
-            // 保守档的键 = 印相档 + 扫描仪模糊 / glare / 白点修正 / 宽容度
+            // 保守档的键 = 印相档共有白点修正 + 扫描仪模糊 / glare / 宽容度
             assertTrue(safe.has("scanner_lens_blur"))
             assertTrue(safe.has("scanner_white_correction"))
             assertTrue(safe.getBoolean("scanner_white_correction"))
@@ -220,16 +226,21 @@ class OutputStyleTest {
     }
 
     @Test
-    fun frontierPrintsBrighterThanNoritsu() {
-        // v46：曝光倾向整体搬到了**输入层**（EV，正 = 更亮），引擎的 print_exposure
-        // 锁死不动 —— 它一变片框（片基/齿孔/暗边印刷）会跟着一起冲浓冲淡。
+    fun allOutputStylesShareSameExposureBaseline() {
+        // 12-28 三档曝光基线统一：旧的 Frontier +0.18 / Noritsu −0.15 EV 档位偏移
+        // 造成同场景印相偏亮、店扫正常，已移除。档位味道只由末端参数承担。
+        val p = FilmStockMapper.inputEvFor(
+            FilmStockMapper.DevSettings(outputStyle = FilmStockMapper.OutputStyle.PRINT)
+        )
         val f = FilmStockMapper.inputEvFor(
             FilmStockMapper.DevSettings(outputStyle = FilmStockMapper.OutputStyle.FRONTIER)
         )
         val n = FilmStockMapper.inputEvFor(
             FilmStockMapper.DevSettings(outputStyle = FilmStockMapper.OutputStyle.NORITSU)
         )
-        assertTrue("Frontier 偏亮 → 输入 EV 更大（$f vs $n）", f > n)
+        assertEquals(0f, p, 1e-6f)
+        assertEquals("三档曝光基线必须一致（$f vs $p）", p, f, 1e-6f)
+        assertEquals("三档曝光基线必须一致（$n vs $p）", p, n, 1e-6f)
     }
 
     @Test

@@ -74,8 +74,9 @@ class InputExposureTest {
     }
 
     @Test
-    fun `店扫曝光倾向搬到输入层且取反`() {
-        // 旧的 print_exposure 是「正 = 更暗」；输入 EV 是「正 = 更亮」，所以必须取反。
+    fun `三档曝光基线一致`() {
+        // 12-28：印相 / Frontier / Noritsu 共用同一 ISP 引导目标与白点修正，
+        // 不再有档位 EV 偏移；用户旋钮仍是唯一手动补偿。
         val frontier = FilmStockMapper.inputEvFor(
             FilmStockMapper.DevSettings(outputStyle = FilmStockMapper.OutputStyle.FRONTIER)
         )
@@ -85,8 +86,9 @@ class InputExposureTest {
         val noritsu = FilmStockMapper.inputEvFor(
             FilmStockMapper.DevSettings(outputStyle = FilmStockMapper.OutputStyle.NORITSU)
         )
-        assertTrue("Frontier 偏亮 → 输入 EV 为正（$frontier）", frontier > print)
-        assertTrue("Noritsu 略收 → 输入 EV 为负（$noritsu）", noritsu < print)
+        assertEquals(0f, print, 1e-6f)
+        assertEquals(print, frontier, 1e-6f)
+        assertEquals(print, noritsu, 1e-6f)
     }
 
     @Test

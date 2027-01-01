@@ -23,6 +23,7 @@ import app.spektralab.engine.EngineResources
 import app.spektralab.engine.FilmStockMapper
 import app.spektralab.engine.FrameBorderLock
 import app.spektralab.engine.SilverGrainInjector
+import app.spektralab.engine.ToneCurve
 import app.spektralab.engine.SpektraProcessor
 import com.filmcam.app.DefaultSettings
 import com.filmcam.app.GalleryActivity
@@ -339,9 +340,9 @@ class DevelopmentService : Service() {
                 roll.filmStockId, mappedPrint, effective,
                 includeStyleMark = false,
                 scanFinishLevel = FilmStockMapper.SCAN_LEVEL_FULL,
-                scanExtraOverride = FilmStockMapper.scanFinishEntries(
-                    effective.outputStyle, FilmStockMapper.SCAN_LEVEL_SAFE
-                ) + acceptedScan,
+                scanExtraOverride = FilmStockMapper.activeScanExtraEntries(
+                    effective.outputStyle, acceptedScan
+                ),
                 extraEntries = MOTHER_EXTRA,
             )
             // 带片框的那一份（逐帧按朝向决定用哪份：引擎可能只认横置片门）
@@ -350,9 +351,9 @@ class DevelopmentService : Service() {
                     roll.filmStockId, mappedPrint, effective,
                     includeStyleMark = false,
                     scanFinishLevel = FilmStockMapper.SCAN_LEVEL_FULL,
-                    scanExtraOverride = FilmStockMapper.scanFinishEntries(
-                        effective.outputStyle, FilmStockMapper.SCAN_LEVEL_SAFE
-                    ) + acceptedScan,
+                    scanExtraOverride = FilmStockMapper.activeScanExtraEntries(
+                        effective.outputStyle, acceptedScan
+                    ),
                     extraEntries = acceptedFrame,
                 )
             } else null
@@ -362,9 +363,9 @@ class DevelopmentService : Service() {
                 roll.filmStockId, mappedPrint, effective,
                 includeStyleMark = false,
                 scanFinishLevel = FilmStockMapper.SCAN_LEVEL_FULL,
-                scanExtraOverride = FilmStockMapper.scanFinishEntries(
-                    effective.outputStyle, FilmStockMapper.SCAN_LEVEL_SAFE
-                ) + acceptedScan,
+                scanExtraOverride = FilmStockMapper.activeScanExtraEntries(
+                    effective.outputStyle, acceptedScan
+                ),
                 extraEntries = MOTHER_EXTRA,
                 flashShot = true,
                 flashEntries = acceptedFlash,
@@ -374,9 +375,9 @@ class DevelopmentService : Service() {
                     roll.filmStockId, mappedPrint, effective,
                     includeStyleMark = false,
                     scanFinishLevel = FilmStockMapper.SCAN_LEVEL_FULL,
-                    scanExtraOverride = FilmStockMapper.scanFinishEntries(
-                        effective.outputStyle, FilmStockMapper.SCAN_LEVEL_SAFE
-                    ) + acceptedScan,
+                    scanExtraOverride = FilmStockMapper.activeScanExtraEntries(
+                        effective.outputStyle, acceptedScan
+                    ),
                     extraEntries = acceptedFrame,
                     flashShot = true,
                     flashEntries = acceptedFlash,
@@ -395,9 +396,9 @@ class DevelopmentService : Service() {
                     roll.filmStockId, mappedPrint, effective,
                     includeStyleMark = false,
                     scanFinishLevel = FilmStockMapper.SCAN_LEVEL_FULL,
-                    scanExtraOverride = FilmStockMapper.scanFinishEntries(
-                        effective.outputStyle, FilmStockMapper.SCAN_LEVEL_SAFE
-                    ) + acceptedScan,
+                    scanExtraOverride = FilmStockMapper.activeScanExtraEntries(
+                        effective.outputStyle, acceptedScan
+                    ),
                     extraEntries = if (framed) mf66FrameEntries else emptyList(),
                     flashShot = flash,
                     flashEntries = if (flash) acceptedFlash else null,
@@ -893,12 +894,21 @@ class DevelopmentService : Service() {
         // 老帧没有记录 → 回落 135，取景 / 成片形状与升级前完全一致。
         val frameShotJson = UndevelopedFilmStore.frameShot(roll.rollId, index)
 
+        // 导入帧（用户相册/系统相机进来的 RAW/JPEG）保留原始画幅：机身拍摄的帧
+        // 才按 135 片门（3:2）/ 120 6×6 裁，因为取景框就是按裁后画面画的；
+        // 导入照片的构图是用户自己的，套片门裁切会切掉画面一圈。
+        val importedFrame = com.filmcam.app.film.ShotMeta.isImportedShot(frameShotJson)
+
         // 裁到片门：真机也是这么回事 —— 镜头成像圈是圆的，机身只取中间那一格。
         // 135 横拍 36×24（3:2）/ 竖拍 24×36（2:3）；腰平方窗 120 6×6 = 1:1。
         // 引擎同样按片门形状校验输入，所以必须先裁再送进去。
-        val crop = FilmStockMapper.gateCrop(
-            bmp.width, bmp.height, frameGateAspect(frameShotJson, bmp.width < bmp.height)
-        )
+        val crop = if (importedFrame) {
+            FilmStockMapper.GateCrop(0, 0, bmp.width, bmp.height)
+        } else {
+            FilmStockMapper.gateCrop(
+                bmp.width, bmp.height, frameGateAspect(frameShotJson, bmp.width < bmp.height)
+            )
+        }
         if (crop.cropped) {
             val srcW = bmp.width
             val srcH = bmp.height
@@ -1148,11 +1158,15 @@ class DevelopmentService : Service() {
         // 顺带取出这一帧的变焦比：拍摄时随帧落盘，冲洗按帧补裁 RAW（老帧 = 0，回落设备默认）。
         val shotMeta = com.filmcam.app.film.ShotMeta.fromJson(shotJson)
         val isFlash = shotMeta?.flash?.let { it != "OFF" } == true
-        val frameZoom = shotMeta?.zoom ?: 0f
-        val isMf66 = frameGate(shotJson).isMediumFormat
+        // 导入帧不套机身 T3 变焦裁切：zoom=1 时 zoomCrop 全幅不裁；同样不套片门裁切。
+        val importedFrame = com.filmcam.app.film.ShotMeta.isImportedShot(shotJson)
+        val frameZoom = if (importedFrame) 1f else shotMeta?.zoom ?: 0f
+        val isMf66 = frameGate(shotJson).isMediumFormat && !importedFrame
         val portrait = rotation == 90 || rotation == 270
         // 6×6 方画幅走 120_6x6 自检过的那份参数，横竖片门的限制对它不适用。
-        val useFrame = if (isMf66) mf66FrameParamsJson != null
+        // 导入帧也不套带片框参数：overscan 按 135 片门校验输入形状，4:3 原图会被拒。
+        val useFrame = if (importedFrame) false
+        else if (isMf66) mf66FrameParamsJson != null
         else frameParamsJson != null && (!portrait || frameOkPortrait)
         val baseJson = when {
             isMf66 && useFrame && isFlash -> mf66FlashFrameParamsJson ?: mf66FrameParamsJson!!
@@ -1191,7 +1205,7 @@ class DevelopmentService : Service() {
         // v46：导入的 RAW 没有可信的 ISP 参考 —— 入卷时随帧存的那张 JPEG 是引擎
         // 自己渲的兜底图（已过整条胶片链 + 印相），拿它当曝光目标等于印相两次，
         // 成片发闷发暗（用户：「导入照片冲洗的照片也比较暗」）。这类帧跳过引导。
-        val importedRaw = shotJson.isNullOrBlank()
+        val importedRaw = com.filmcam.app.film.ShotMeta.isImportedShot(shotJson)
         val ispGainEv =
             if (!importedRaw && SpektraProcessor.shouldUseIspGuide(isFlash, ispGuideEnabled())) {
                 runCatching {
@@ -1282,13 +1296,28 @@ class DevelopmentService : Service() {
             // v40：确定性固定色表恢复印刷字颜色（不依赖 CDF / 参考图 / 统计）
             runCatching { applyFrameBorderLock(bmp, finalParamsJson, index) }
                 .onFailure { Log.w(TAG, "片框颜色恢复异常（不影响冲洗）", it) }
+            // 2027-01-01 末端影调曲线：单调保色展开高光（白点 206→245）+ 两端去青去脏。
+            // 放在片框校色后、银盐颗粒前，颗粒按新亮度算权重，高光颗粒不会被放大。
+            // 工程控制台「引擎原生基线」开启时跳过，用于同机 A/B 对照引擎原生输出。
+            runCatching {
+                val strength = ToneCurve.highlightStrengthFor(roll.filmStockId)
+                val nativeBaseline = com.filmcam.app.camera.NativeBaseline.isOn(applicationContext)
+                if (!motherMode && !nativeBaseline && strength > 0f) {
+                    val frameOn = FrameBorderLock.shouldApply(finalParamsJson, false)
+                    val changed = ToneCurve.apply(bmp, strength, skipFrameBand = frameOn)
+                    Log.d(TAG, "帧 $index [RAW] 末端影调曲线 strength=$strength 改动像素=$changed")
+                } else if (!motherMode && nativeBaseline) {
+                    Log.d(TAG, "帧 $index [RAW] 引擎原生基线：跳过末端影调曲线")
+                }
+            }.onFailure { Log.w(TAG, "末端影调曲线异常（不影响冲洗）", it) }
             // 12-27 AB-B 标定（用户拍板光晕 1.5 + 末端银盐颗粒 sigma 7.5）：
             // 片框校色后、旋转前注入亮度相关银盐颗粒，坐标系与 FrameBorderLock 一致，
             // 135 片框齿孔带由 skipFrameBand 排除；母片模式留干净原片。
             runCatching {
                 val sigma = FilmStockMapper.readSilverGrainSigma(applicationContext, roll.filmStockId)
                 if (!motherMode && sigma > 0f) {
-                    val zoom = runCatching { com.filmcam.app.film.ShotMeta.fromJson(shotJson)?.zoom }.getOrNull() ?: 0f
+                    val zoom = if (importedFrame) 1f
+                        else runCatching { com.filmcam.app.film.ShotMeta.fromJson(shotJson)?.zoom }.getOrNull() ?: 0f
                     val (tw, th) = RawUpscaler.targetSize(bmp.width, bmp.height, zoom)
                     val finalLongEdge = maxOf(tw, th)
                     val frameOn = FrameBorderLock.shouldApply(finalParamsJson, false)
@@ -1319,7 +1348,7 @@ class DevelopmentService : Service() {
             val r = bmp.width.toFloat() / bmp.height.toFloat()
             val isBare43 = kotlin.math.abs(r - 3f / 4f) < 0.02f ||
                 kotlin.math.abs(r - 4f / 3f) < 0.03f
-            if (isBare43) {
+            if (isBare43 && !importedFrame) {
                 val crop = FilmStockMapper.gateCrop(
                     bmp.width, bmp.height, frameGateAspect(shotJson, bmp.width < bmp.height)
                 )
@@ -1532,8 +1561,11 @@ class DevelopmentService : Service() {
             renderBatch(gains.filter { it < 0.0 })
         }
         // 相邻档按 p50 线性插值出精确 EV，超范围才退回离散选优
-        val chosen = SpektraProcessor.interpolateIspGuideEv(target.first, points)
+        val rawChosen = SpektraProcessor.interpolateIspGuideEv(target.first, points)
             ?: SpektraProcessor.pickIspGuideEv(target, points)
+        // 12-29：高光肩部 + DNG 负增益 (< -0.2EV) 会在白墙染紫，钳到非负；
+        // 肩部已接管高光压缩，0 档即能把最亮帧压到 p99≈204。
+        val chosen = rawChosen?.let { SpektraProcessor.clampIspGuideEv(it) }
         // 12-06 层 2：0 档已顶到白位且增益无响应 = 传感器饱和，冲洗端救不回来。
         // 只标记不改成像 —— 让这类帧在报告里可查（真正修复在拍摄端测光）。
         val saturated = SpektraProcessor.isSensorSaturated(points)
