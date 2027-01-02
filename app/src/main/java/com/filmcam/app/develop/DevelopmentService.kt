@@ -667,8 +667,10 @@ class DevelopmentService : Service() {
      * 内置直闪 RAW 底片这一帧是否「不吃光」（黑底片）。
      *
      * 机型无关、逐帧判定（不能按 BUILT_IN 写死全跳，别的机型 RAW 多半正常吃光）：
-     * 读当前 DNG 中心区净信号（[TiffRawFlashStat]，~10ms），低于白电平 5% 判黑，
-     * 否则照走 RAW。解析失败不跳——误判方向永远朝「多走一次 RAW」，绝不误降级。
+     * 读当前 DNG 全幅分块净信号的 p90（[TiffRawFlashStat]，~10ms），低于白电平 5%
+     * 判黑，否则照走 RAW。解析失败不跳——误判方向永远朝「多走一次 RAW」，绝不误降级。
+     * ⚠️ 21:33 复盘：旧口径读「中心 128² 均值」，人像偏心时中心恰是暗背景，
+     * 正常吃光的帧被误判回落 JPEG，同批照片一半 RAW 一半 JPEG、观感分裂。
      *
      * 🔴 11-24 二次修复：去掉设备级 sticky 缓存（`flash_raw_blind` / `_v2` 全部废弃）。
      * 两处致命错误：
@@ -1050,6 +1052,12 @@ class DevelopmentService : Service() {
                 outH = finalSize.height
             }
 
+            // 混合光白平衡（只作用于内置直闪帧；EXIF 在之后写，不受重编码影响）
+            if (FlashMixedWb.enabled(this, shotJson)) {
+                runCatching { FlashMixedWb.applyToJpeg(tmpJpeg) }
+                    .onSuccess { Log.i(TAG, "帧 $index 混合光白平衡已应用=$it") }
+            }
+
             // EXIF（用成片最终尺寸；镜头/胶卷元数据）
             // DateTimeOriginal 记**冲洗完成时刻**而不是拍摄时刻：成片是刚从暗房拿出来的，
             // 拿旧照片的拍摄时间去当文件时间，系统相册会把它排到几个月前，等于冲了个看不见。
@@ -1085,6 +1093,11 @@ class DevelopmentService : Service() {
             // 统计失败静默降级，绝不影响冲洗落盘）
             runCatching {
                 com.filmcam.app.camera.FlashFeedbackLoop.onDevelopedFrame(tmpJpeg, shotJson)
+                // 闭环状态落盘：装机/重启后由 MainActivity 恢复，避免每轮首批偏暗
+                getSharedPreferences("filmcam", MODE_PRIVATE).edit()
+                    .putFloat("flash_fb_corr_ev", com.filmcam.app.camera.FlashFeedbackLoop.correctionEv())
+                    .putInt("flash_fb_updates", com.filmcam.app.camera.FlashFeedbackLoop.updates())
+                    .apply()
             }
             writtenOk = true
         } finally {
@@ -1372,6 +1385,14 @@ class DevelopmentService : Service() {
                 finalW = bmp.width
                 finalH = bmp.height
             }
+            // 混合光白平衡（只作用于内置直闪帧）：直闪画面里近处主体由日光灯主导、
+            // 远处墙面由室内冷/暖光源主导，AWB 钉日光后环境色温没有补偿通道，
+            // 同批照片会出现一张青蓝/一张暖黄。按「中心闪光主导、外围环境主导」
+            // 分权把外围收回中性，中心主体不动。非直闪帧内部自跳过。
+            if (FlashMixedWb.enabled(this, shotJson)) {
+                runCatching { FlashMixedWb.applyToBitmap(bmp) }
+                    .onSuccess { Log.i(TAG, "帧 $index [RAW] 混合光白平衡已应用=$it") }
+            }
             // 回写 tmpJpeg（引擎输出被后处理替换）
             // v2 RAW 尺寸补偿：T3 视角裁切把传感器 4080×3060 裁到 2596×1947(5MP)，
             // 这里按同一 ratio 放大回去（≈4080×3060），补回成片分辨率。JPEG 帧不走本函数。
@@ -1411,6 +1432,11 @@ class DevelopmentService : Service() {
         // 方案A：成片反馈闭环取样（非内置直闪帧内部自跳过）
         runCatching {
             com.filmcam.app.camera.FlashFeedbackLoop.onDevelopedFrame(tmpJpeg, shotJson)
+            // 闭环状态落盘：装机/重启后由 MainActivity 恢复，避免每轮首批偏暗
+            getSharedPreferences("filmcam", MODE_PRIVATE).edit()
+                .putFloat("flash_fb_corr_ev", com.filmcam.app.camera.FlashFeedbackLoop.correctionEv())
+                .putInt("flash_fb_updates", com.filmcam.app.camera.FlashFeedbackLoop.updates())
+                .apply()
         }
         tmpJpeg.delete()
         return result.fellBack

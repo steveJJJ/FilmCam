@@ -74,7 +74,7 @@ class FlashRawSkipTest {
             fn.contains("putBoolean("))
         assertFalse("不得再读缓存命中提前返回（每帧必须真实判定）",
             fn.contains("getBoolean("))
-        assertTrue("必须每帧读 DNG 中心区净信号",
+        assertTrue("必须每帧读 DNG 净信号（构图无关口径）",
             fn.contains("TiffRawFlashStat.netSignalRatio(dng)"))
         assertTrue("旧缓存键（全帧3%口径）必须清除",
             fn.contains("remove(\"flash_raw_blind\")"))
@@ -89,7 +89,7 @@ class FlashRawSkipTest {
         val st = stat() ?: return
         assertTrue("门限常量必须存在（S25U 黑帧 2.9%~3.4%，正常闪光帧远高于此）",
             st.contains("BLIND_NET_RATIO = 0.05f"))
-        assertTrue("必须读 DNG 中心区原始 Bayer（引擎渲图会被印相归一化骗掉）",
+        assertTrue("必须读 DNG 原始 Bayer（引擎渲图会被印相归一化骗掉）",
             st.contains("netSignalRatio"))
         assertTrue("BlackLevel 必须按 RATIONAL 取（DngCreator CFA 写法）",
             st.contains("TAG_BLACK_LEVEL = 50714") && st.contains("TAG_WHITE_LEVEL = 50717"))

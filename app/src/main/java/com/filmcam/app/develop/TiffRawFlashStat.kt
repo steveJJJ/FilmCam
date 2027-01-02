@@ -30,6 +30,10 @@ object TiffRawFlashStat {
      *  正常吃光的闪光帧主体区至少是它的几倍；中间留缓冲。 */
     const val BLIND_NET_RATIO = 0.05f
 
+    /** 全幅分块网格边长（16×16=256 块），以及取用的高位分位数。 */
+    const val GRID = 16
+    const val HIGH_QUANTILE = 0.90f
+
     // TIFF tags（DngCreator 结构）
     private const val TAG_IMAGE_WIDTH = 256
     private const val TAG_IMAGE_LENGTH = 257
@@ -41,8 +45,16 @@ object TiffRawFlashStat {
     private const val TAG_WHITE_LEVEL = 50717
 
     /**
-     * 中心区平均净信号占白电平比例。中心 128 行 × 每行中心 128 像素，
-     * RandomAccessFile 顺序小块读，~10ms 级。
+     * 「RAW 是否吃光」的构图无关判据：全幅 16×16 网格，每块取平均净信号，
+     * 返回所有块的 p90（占白电平比例）。RandomAccessFile 每行一次顺序读，~10ms 级。
+     *
+     * 21:28~21:34 真机复盘：旧口径只读**中心 128×128 均值**，人像偏心构图时
+     * 中心恰好是暗背景，正常吃光的帧被误判「HAL 黑底片」而回落 JPEG 通路
+     * （净信号 0.011 < 0.05），同批前 5 张走 RAW、后 2 张走 JPEG，观感分裂。
+     * 真黑底片是 HAL 整幅不吃光（98% 像素贴黑），**所有块**都低，p90 照样低于门限；
+     * 正常帧只要画面里有一块被闪光照亮，p90 就会高于门限。实测 25 张真机 DNG：
+     * 正常帧块 p90 在 0.068~0.333（中心均值却低到 0.009），真黑帧整幅贴黑。
+     *
      * @return null = 结构不认识 / 读取失败（调用侧不得跳 RAW）
      */
     fun netSignalRatio(dng: File): Float? = runCatching {
@@ -128,31 +140,38 @@ object TiffRawFlashStat {
         if (rowsPerStrip != 1L || stripOffsets == null || stripOffsets!!.size < height) return null
         if (blackLevel < 0 || whiteLevel <= blackLevel) return null
 
-        // 中心 128 行 × 每行中心 128 像素的 16bit 采样
-        val rows = minOf(128, height)
-        val cols = minOf(128, width)
-        val rowStart = (height - rows) / 2
-        val colStart = (width - cols) / 2
-        var sum = 0.0
-        val rowBuf = ByteArray(cols * 2)
-        var sampled = 0
-        for (r in rowStart until rowStart + rows) {
-            raf.seek(stripOffsets!![r] + colStart * 2L)
+        // 全幅 16×16 网格：每行一次顺序读整行 16bit，切成 16 块求均值。
+        // 覆盖横向全宽、纵向均匀 16 行，主体偏到画面任何角落都能被采到。
+        val per = (width / GRID).coerceAtLeast(1)
+        val rowBuf = ByteArray(width * 2)
+        val blocks = FloatArray(GRID * GRID)
+        val span = (whiteLevel - blackLevel).toDouble()
+        var bi = 0
+        for (gy in 0 until GRID) {
+            val r = ((gy + 0.5f) * height / GRID).toInt().coerceIn(0, height - 1)
+            raf.seek(stripOffsets!![r])
             if (raf.read(rowBuf) != rowBuf.size) return null
-            for (c in 0 until cols) {
-                val v = if (little) {
-                    (rowBuf[c * 2].toInt() and 0xFF) or ((rowBuf[c * 2 + 1].toInt() and 0xFF) shl 8)
-                } else {
-                    ((rowBuf[c * 2].toInt() and 0xFF) shl 8) or (rowBuf[c * 2 + 1].toInt() and 0xFF)
+            for (gx in 0 until GRID) {
+                val c0 = gx * per
+                val c1 = minOf(c0 + per, width)
+                var sum = 0.0
+                var n = 0
+                for (c in c0 until c1) {
+                    val v = if (little) {
+                        (rowBuf[c * 2].toInt() and 0xFF) or ((rowBuf[c * 2 + 1].toInt() and 0xFF) shl 8)
+                    } else {
+                        ((rowBuf[c * 2].toInt() and 0xFF) shl 8) or (rowBuf[c * 2 + 1].toInt() and 0xFF)
+                    }
+                    sum += v
+                    n++
                 }
-                sum += v
-                sampled++
+                if (n == 0) return null
+                blocks[bi++] = ((sum / n - blackLevel) / span).toFloat()
             }
         }
-        if (sampled == 0) return null
-        val mean = sum / sampled
-        val net = mean - blackLevel
-        return Pair(blackLevel.toInt(), (net / (whiteLevel - blackLevel).toDouble()).toFloat())
+        val sorted = blocks.copyOf().apply { sort() }
+        val idx = (HIGH_QUANTILE * (sorted.size - 1)).toInt().coerceIn(0, sorted.size - 1)
+        return Pair(blackLevel.toInt(), sorted[idx])
     }
 
     private fun u16At(b: ByteArray, o: Int, little: Boolean): Int =

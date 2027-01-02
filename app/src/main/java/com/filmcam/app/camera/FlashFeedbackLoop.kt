@@ -45,6 +45,16 @@ object FlashFeedbackLoop {
      *  vc83 定稿 mean≈52、HAL 实验包 37、FIMO 93。 */
     const val DIM_MEAN = 45
 
+    /**
+     * 「主体已亮、只是背景黑」保护门限（01-01 20:12 真机）：
+     * 直闪的典型签名就是背景死黑（p50=10）而主体/白墙很亮（plateau 42.9%、
+     * mean 92.7），旧规则只看 p50≤25 就判 dark 再 +0.25EV，把已经够亮的脸
+     * 继续往洗白推、同时把闭环顶死在 +0.6EV。plateau 与 mean 同时到线时
+     * 判 hold，dark 上探只在「亮像素少且整体暗」时才成立。
+     */
+    const val DARK_SUBJECT_PLATEAU = 20f
+    const val DARK_SUBJECT_MEAN = 60f
+
     /** 整体偏亮回落门限：mean 高于此值小幅回收（白墙等亮背景会推高 mean，
      *  但 11-14 的教训是宁可保守回收，主体过曝不可逆）。 */
     const val BRIGHT_MEAN = 100
@@ -83,6 +93,18 @@ object FlashFeedbackLoop {
     }
 
     /**
+     * 跨进程恢复回路状态（01-01 20:3x）：每次装机/重启都从 corr=0 出发，
+     * 用户每轮重拍的开头 2~3 张必然偏暗（锚点 1800），闭环要爬几张才到
+     * 好片带 2100~2300。由 MainActivity 读 SharedPreferences 后调用；
+     * 纯数值接口，规则部分仍可 JVM 单测。
+     */
+    fun restore(corrEv: Float, updates: Int) {
+        this.corrEv = if (corrEv.isFinite()) corrEv.coerceIn(MIN_CORR_EV, MAX_CORR_EV) else 0f
+        this.updates = updates.coerceAtLeast(0)
+        lastVerdict = "restored"
+    }
+
+    /**
      * 用一张成片统计驱动回路。规则顺序：过曝保守判定优先（安全第一），
      * 然后背景死黑、整体偏暗、整体偏亮，带内滞回不动。
      * @return 判定字符串（同 [lastVerdict]）
@@ -93,8 +115,14 @@ object FlashFeedbackLoop {
             stats.plateauPct >= OVER_PLATEAU && stats.mean >= OVER_MEAN -> {
                 step = -0.25f; "over"
             }
-            stats.p50 <= DARK_P50 -> {
+            stats.p50 <= DARK_P50 &&
+                stats.plateauPct < DARK_SUBJECT_PLATEAU &&
+                stats.mean < DARK_SUBJECT_MEAN -> {
                 step = +0.25f; "dark"
+            }
+            stats.p50 <= DARK_P50 -> {
+                // 背景黑但主体已亮：直闪正常签名，不动回路避免推洗白
+                "hold"
             }
             stats.mean < DIM_MEAN -> {
                 step = +0.15f; "dim"

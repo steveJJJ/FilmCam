@@ -29,7 +29,7 @@ class TiffRawFlashStatTest {
      * [pixel] 每个采样值相同；BlackLevel=RATIONAL[4] 6400/100、WhiteLevel=1023，
      * 完全对齐 S25U 真机底片的标签口径。
      */
-    private fun buildDng(pixel: Int, path: File) {
+    private fun buildDng(pixel: Int, path: File, pixelAt: ((Int, Int) -> Int)? = null) {
         val out = ByteArrayOutputStream()
         out.write("II".toByteArray(Charsets.US_ASCII))          // 0-1
         out.write(le16(42))                                     // 2-3
@@ -59,16 +59,16 @@ class TiffRawFlashStatTest {
         repeat(16) { r -> out.write(le32((dataOff + r * 32).toLong())) }   // StripOffsets[16]
         repeat(4) { out.write(le32(6400)); out.write(le32(100)) }          // BlackLevel 64.0 ×4
         // ---- 像素数据：16 行 × 16 像素 × 2 字节 ----
-        repeat(16) {
-            repeat(16) { out.write(le16(pixel)) }
+        repeat(16) { r ->
+            repeat(16) { c -> out.write(le16(pixelAt?.invoke(r, c) ?: pixel)) }
         }
         path.writeBytes(out.toByteArray())
     }
 
-    private fun tempDng(pixel: Int): File {
+    private fun tempDng(pixel: Int, pixelAt: ((Int, Int) -> Int)? = null): File {
         val f = File.createTempFile("flash_raw_stat", ".dng")
         f.deleteOnExit()
-        buildDng(pixel, f)
+        buildDng(pixel, f, pixelAt)
         return f
     }
 
@@ -94,6 +94,26 @@ class TiffRawFlashStatTest {
         // 能算出正确净比例本身就是分子/分母都对了的证明。
         val ratio = TiffRawFlashStat.netSignalRatio(tempDng(64))!!   // 恰好贴黑电平
         assertEquals(0.0, ratio.toDouble(), 1e-9)
+    }
+
+    @Test
+    fun `构图偏心 中心贴黑但右侧被闪光照亮 不得误判黑底片`() {
+        // 21:33 真机 roll_1798810419002/01：中心 128² 净信号仅 0.011（旧判据 → 回落
+        // JPEG 通路，同批前 5 张走 RAW、这张走 JPEG，观感分裂），全幅块 p90 却是
+        // 0.073（闪光确实进了 RAW）。这里用 16×16 最小 DNG 复刻：中心 8×8 贴黑，
+        // 右侧 4 列吃光（占 25% 块），p90 必然落在吃光块内。
+        val ratio = TiffRawFlashStat.netSignalRatio(
+            tempDng(94) { r, c -> if (c >= 12) 464 else 94 }
+        )!!
+        assertEquals(0.4171, ratio.toDouble(), 0.001)
+        assertTrue("偏心构图不得再被判黑底片: $ratio",
+            ratio >= TiffRawFlashStat.BLIND_NET_RATIO)
+        // 真 HAL 黑底片是整幅贴黑，p90 依旧低于门限
+        val blind = TiffRawFlashStat.netSignalRatio(
+            tempDng(94) { r, c -> if (r == 0 && c == 0) 300 else 94 }
+        )!!
+        assertTrue("单个噪点块不得把真黑底片抬成正常: $blind",
+            blind < TiffRawFlashStat.BLIND_NET_RATIO)
     }
 
     @Test

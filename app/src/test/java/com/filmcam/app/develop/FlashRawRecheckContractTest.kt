@@ -41,13 +41,13 @@ class FlashRawRecheckContractTest {
             f.contains("remove(\"flash_raw_blind\")"))
         assertTrue("v2 sticky 键也必须清除（连坐误杀已废）",
             f.contains("remove(\"flash_raw_blind_v2\")"))
-        assertTrue("清除后每帧读 DNG 中心区净信号",
+        assertTrue("清除后每帧读 DNG 净信号",
             f.contains("TiffRawFlashStat.netSignalRatio(dng)"))
         assertTrue("清除日志便于取证", f.contains("清除历史误判缓存"))
     }
 
     @Test
-    fun `无设备级缓存 判据仍是中心区净信号 保守方向不变`() {
+    fun `无设备级缓存 判据用构图无关净信号 保守方向不变`() {
         val s = develop() ?: return
         val f = fn(s)
         assertFalse("不得写任何 sticky 缓存",

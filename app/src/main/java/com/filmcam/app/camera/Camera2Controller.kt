@@ -2927,6 +2927,15 @@ class Camera2Controller(private val context: Context) {
      */
     private fun applyFlashTtlRetune(builder: CaptureRequest.Builder) {
         if (!FLASH_TTL_EXPERIMENT || !flashEnabled || !hasFlashUnit || !hasManualSensor) return
+        // 01-01 19:55~19:57 真机 6 张：成片反馈闭环判定 over×1 / dark×5、
+        // scale 推到 1.516，但旧接线只把乘子乘在 3600 的安全帽上，而实际目标
+        // 只有 900~1800，永远碰不到帽 → 闭环空转，暗场一张都没被提亮。
+        // 这里让同一乘子真正作用到直闪目标（applyFlashCaptureTuning 的帽接线不动）。
+        val fbScale = if (FLASH_FEEDBACK_LOOP_EXPERIMENT && !FLASH_UNCLAMP_EXPERIMENT)
+            FlashFeedbackLoop.productScale() else 1f
+        val floorP = FlashTtl.fallbackTargetProduct(
+            ttlAmbientIso, ttlAmbientSec, ttlSubjectDistanceM.takeIf { it > 0f }
+        )
         val sol = FlashTtl.solve(
             ttlAmbientIso, ttlAmbientSec, ttlFlashIso, ttlFlashSec,
             ttlSubjectDistanceM.takeIf { it > 0f }
@@ -2937,11 +2946,18 @@ class Camera2Controller(private val context: Context) {
             // 3600），等于在没有闪光补光保证的情况下再压 0.88EV：RAW p99 只到 484/1023，
             // 成片中心均值 34（普通帧 92~113），暗部被拉到一起、对比塌成一片灰。
             // 回退改为按环境锁定值曝光：t×ISO 守恒、ISO 不超闪光上限、快门不超闪光上限。
+            val dist = ttlSubjectDistanceM.takeIf { it > 0f }
             val ambProd = ttlAmbientIso * ttlAmbientSec * 1000f
-            val fbIso = minOf(ttlAmbientIso, FLASH_MAX_FLASH_ISO)
-                .coerceAtLeast(1)
+            // 01-01 19:40 真机：回退目标改由 FlashTtl.fallbackTargetProduct 锚定到
+            // 直闪画面曝光量（ISO·ms），不再挂 ALWAYS_FLASH 预览 AE 的环境读数。
+            // ISO 固定用已验证的闪光上限 250：亮度只由 ISO×快门 决定（LED 随曝光
+            // 窗口持续），钉高 ISO 让快门最短、减少环境光混入的鬼影；旧逻辑取
+            // min(ambIso,250) 会出现 ISO53×33ms 这类长快门糊片与 ISO53×9.8ms 近黑。
+            val baseProd = FlashTtl.fallbackTargetProduct(ttlAmbientIso, ttlAmbientSec, dist)
+            val targetProd = FlashTtl.finalizeTargetProduct(baseProd, floorP, fbScale)
+            val fbIso = FLASH_MAX_FLASH_ISO
                 .coerceIn(deviceIsoRange.first, deviceIsoRange.last)
-            val fbExpSec = (ambProd / (fbIso * 1000f)).coerceIn(
+            val fbExpSec = (targetProd / (fbIso * 1000f)).coerceIn(
                 deviceMinExposureSec,
                 Math.min(FlashTtl.MAX_SHUTTER_SEC, deviceMaxExposureSec)
             )
@@ -2954,20 +2970,27 @@ class Camera2Controller(private val context: Context) {
                 "FlashDiag",
                 "TTL RETUNE fallback ambIso=$ttlAmbientIso ambSec=$ttlAmbientSec " +
                     "flashIso=$ttlFlashIso flashSec=$ttlFlashSec distM=$ttlSubjectDistanceM " +
+                    "ambProd=${"%.0f".format(ambProd)} targetP=${"%.0f".format(targetProd)} " +
+                    "floorP=${"%.0f".format(floorP)} fbScale=${"%.3f".format(fbScale)} " +
                     "-> relock=$ok iso=$fbIso expSec=${"%.5f".format(fbExpSec)} " +
                     "product=${"%.0f".format(fbIso * fbExpSec * 1000f)}"
             )
             return
         }
-        val isoScale = Math.pow(2.0, FLASH_LOCK_EV_BIAS.toDouble()).toFloat()
-        var adjIso = Math.min(Math.round(ttlAmbientIso * isoScale), FLASH_MAX_FLASH_ISO)
-            .coerceAtLeast(1)
-        val adjExpSec = (sol.targetProduct / (adjIso * 1000f))
+        // 01-01 20:24~20:30 真机 8 张判死「用 TTL 差分决定曝光量」：
+        //  - 19:55 轮命中 900/989 → 比回退暗 1EV（剪影/近黑）
+        //  - 20:24 轮命中 4346/7553 → 撞硬顶 3200，同批比回退 1800~2546 亮 0.8EV
+        // flashProd 只反映「预闪把环境测光推亮多少」，跨场景从 819 到 7553，
+        // 与主体需要的光没有稳定关系。solve 结果只留在日志里作诊断，
+        // 命中与回退统一走 floorP×闭环乘子，同批曝光口径一致；
+        // ISO 也统一钉 250，避免命中帧拖出 20ms+ 长快门混入环境光。
+        val targetP = FlashTtl.finalizeTargetProduct(floorP, floorP, fbScale)
+        val adjIso = FLASH_MAX_FLASH_ISO.coerceIn(deviceIsoRange.first, deviceIsoRange.last)
+        val adjExpSec = (targetP / (adjIso * 1000f))
             .coerceIn(
                 deviceMinExposureSec,
                 Math.min(FlashTtl.MAX_SHUTTER_SEC, deviceMaxExposureSec)
             )
-        adjIso = adjIso.coerceIn(deviceIsoRange.first, deviceIsoRange.last)
         val adjExpNs = (adjExpSec * 1_000_000_000f).toLong()
         val ok = runCatching {
             builder.set(CaptureRequest.SENSOR_SENSITIVITY, adjIso)
@@ -2976,9 +2999,10 @@ class Camera2Controller(private val context: Context) {
         val expProduct = adjIso * adjExpSec * 1000f
         android.util.Log.i(
             "FlashDiag",
-            "TTL RETUNE applied=$ok ambProd=${"%.0f".format(sol.ambientProduct)} " +
+                "TTL RETUNE applied=$ok ttl=diag ambProd=${"%.0f".format(sol.ambientProduct)} " +
                 "flashProd=${"%.0f".format(sol.flashProduct)} ratio=${"%.1f".format(sol.ratio)} " +
-                "gain=${FlashTtl.TTL_GAIN} targetP=${"%.0f".format(sol.targetProduct)} " +
+                "gain=${FlashTtl.TTL_GAIN} targetP=${"%.0f".format(targetP)} " +
+                "floorP=${"%.0f".format(floorP)} fbScale=${"%.3f".format(fbScale)} " +
                 "iso=$adjIso expSec=${"%.5f".format(adjExpSec)} expProduct=${"%.0f".format(expProduct)} " +
                 "distM=${"%.3f".format(ttlSubjectDistanceM)} " +
                 "baseIso=$aeBaselineIso baseSec=$aeBaselineSec"

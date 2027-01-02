@@ -97,6 +97,106 @@ object FlashTtl {
     /** 亮场景护栏：P 最多比环境测光想要的量多 20%（+0.26EV）。 */
     const val AMBIENT_HEADROOM = 1.2f
 
+    /**
+     * 回退路径的**直闪锚定曝光量**（ISO·ms）—— 2027-01-01 19:40~19:43 真机 10 张标定。
+     *
+     * 背景：同一间暗房里 10 张直闪，TTL 差分 9 张失败（pair 两帧的 ISO×快门几乎
+     * 相同，ratio≈1.0），实际全靠回退。旧回退把目标挂在 ALWAYS_FLASH 预览 AE 的
+     * 环境曝光量 P_a 上（再按 1.4e-5·P_a/d² 折减），但该读数被 HAL「闪光会补光」
+     * 的预判压低、并随取景内容在 520~5046 之间抖 3EV，与画面亮度无关：
+     *   - 01 号 d=0.403m P_a=2568 → 回退 2102 → ISO253×8.4ms → 观感最好（人脸 p50 112）
+     *   - 02 号 d=0.380m P_a=889  → 回退  819 → ISO90×9.2ms  → 偏暗（p50 95，眼周发沉）
+     *   - 05/06 号 d=0.54m P_a≈1650 → 回退 1500~1600 → ISO164×9.3ms → 主体欠曝
+     *   - 07/08 号 P_a=520 → 回退 510 → ISO53×9.8ms → 近黑
+     *   - 09/10 号 P_a=1179~1369 → 回退 1131~1299 → 主体暗（p90 142~163）
+     *   - 04 号是唯一 TTL 命中的：targetP=2338 → ISO250×9.35ms → 观感同样最好（p50 106）
+     *
+     * 物理口径：AE_OFF + FLASH_MODE_SINGLE 下 LED 随曝光窗口持续点亮，主体受光只由
+     * ISO×快门 决定；环境读数与「该给多少」无关。
+     *
+     * 第二轮真机校正（19:49~19:50 同一算法 8 张，全部 targetP=2250/ISO250/9.0ms）：
+     *  - 暗房/白墙自拍 01~03（人脸 p50 138~150，02 额头鼻梁洗白）：偏亮约 +0.4EV
+     *  - 暖光客厅 05~07（背景黄墙已亮，人脸 p50 183~188/红通道饱和）：同样偏亮
+     *  - 04（台灯）与 08（黑毛衣半身）正常
+     * 对照 19:40 轮“好片”人脸 p50=106~112，2250 需要回收约 0.35EV。
+     * 锚点最终取 **1800**（1800/2250 = -0.32EV）：暗房落在 100 左右仍属好片带，
+     * 亮一点的房间不再洗白；仍距过曝下界 5609 有 1.6EV 余量。
+     */
+    const val FALLBACK_ANCHOR_PRODUCT = 1800f
+
+    /**
+     * 环境读数可信上限（ISO·ms）：P_a 低于此值才可能是真白天/强光，允许用
+     * P_a×1.2 把锚点收回去防过曝；室内/暗场（本机实测 520~13497）一律用锚点。
+     *
+     * ⚠️ 单靠 P_a 会误判（01-01 20:11 真机 492515/03）：HAL 在 ALWAYS_FLASH 预览
+     * 下预判「闪光会补光」而把 ISO 压到 34、快门仍给 8.33ms → P_a=283 < 400，
+     * 旧护栏把目标收到 340（1.36ms），成片全黑（mean 10.9）。真强光 AE 一定给
+     * 极短快门（≤3ms），而闪光预判压 ISO 时快门照常 8~30ms，故加双条件。
+     */
+    const val FALLBACK_AMBIENT_TRUST_BELOW = 400f
+    const val FALLBACK_AMBIENT_TRUST_MAX_SEC = 0.003f
+
+    /**
+     * 回退路径目标曝光量（ISO·ms）：暗场锚定 [FALLBACK_ANCHOR_PRODUCT]，真强光
+     * （低 P_a 且短快门）按环境量收回，极近距（<0.25m）沿用距离帽。输入非法返回 0。
+     */
+    fun fallbackTargetProduct(ambientIso: Int, ambientSec: Float, distanceM: Float?): Float {
+        if (ambientIso <= 0 || ambientSec <= 0f) return 0f
+        val amb = ambientIso * ambientSec * 1000f
+        var p = FALLBACK_ANCHOR_PRODUCT
+        if (amb < FALLBACK_AMBIENT_TRUST_BELOW && ambientSec <= FALLBACK_AMBIENT_TRUST_MAX_SEC) {
+            p = minOf(p, amb * AMBIENT_HEADROOM)
+        }
+        if (distanceM != null &&
+            distanceM >= MIN_VALID_DISTANCE_M &&
+            distanceM < NEAR_RANGE_M
+        ) {
+            p = minOf(p, PRODUCT_PER_M2 * distanceM * distanceM)
+        }
+        return p
+    }
+
+    /** 成片反馈闭环可作用到直闪目标的乘子窗（与 FlashFeedbackLoop 的 ±EV 同量级）。 */
+    const val FEEDBACK_MIN_SCALE = 0.5f
+    const val FEEDBACK_MAX_SCALE = 1.52f
+
+    /**
+     * 反馈调整后目标的硬顶（ISO·ms）：只作极端保险，正常闭环达不到。
+     * 01-01 20:10~20:19 真机 13 张：硬顶 2100 把闭环顶格（scale 1.516）的
+     * 2729 硬砍回 2100，暗场黑衣帧（mean 22~57）连续 10 次判 dark 却再也
+     * 上探不动 → 顶格等于失效。放宽到 3200：实际最大 1800×1.516=2729
+     * （距过曝下界 5609 尚有 1.04EV），闭环 over 判定会自动回落。
+     */
+    const val FEEDBACK_MAX_TARGET = 3200f
+
+    /**
+     * 直闪曝光目标的统一收口（2027-01-01 19:55~19:57 真机 6 张）。
+     *
+     * 1. **目标不得低于同场景回退目标**：19:55 轮 03/06 差分命中给出
+     *    900/989，比回退锚点 1800 暗近 1EV，成片中心 mean 40/21、DNG p90
+     *    196/197（回退帧 336~342）；20:24 轮命中又给出 4346/7553 撞硬顶 3200，
+     *    比同批回退亮 0.8EV。差分只量到「预闪把环境测光推亮多少」，与主体
+     *    需要的光没有稳定关系，故 20:31 起调用侧命中/回退统一传 floorP，
+     *    solve 仅留作日志诊断；本函数保留托底能力防御未来再接回。
+     * 2. **接上成片反馈闭环**：旧闭环只乘 3600 的安全帽，而实际目标 900~1800
+     *    永远碰不到帽 → 本轮 6 张判定 over/dark×5、scale 推到 1.516 却空转，
+     *    暗场一张都没被提亮。这里让 dark 上探 / over 回收真正改变下一张。
+     * 3. 两端由 [MIN_PRODUCT] 与 [FEEDBACK_MAX_TARGET] 兜住，不近黑也不过曝。
+     *
+     * @param product 求解/回退算出的目标（ISO·ms）
+     * @param floorProduct 同场景的回退目标（白天收回时同步降低，避免白天过曝）
+     * @param feedbackScale [FlashFeedbackLoop.productScale]
+     */
+    fun finalizeTargetProduct(product: Float, floorProduct: Float, feedbackScale: Float): Float {
+        if (product <= 0f) return 0f
+        val base = maxOf(product, floorProduct)
+        // 白天强光收回 / 极近距距离帽：既有安全链优先，闭环一律不介入
+        // （否则 scale 顶格会把 amb×1.2 或 40000×d² 的护栏抬穿）。
+        if (floorProduct < FALLBACK_ANCHOR_PRODUCT) return base
+        val s = feedbackScale.coerceIn(FEEDBACK_MIN_SCALE, FEEDBACK_MAX_SCALE)
+        return (base * s).coerceIn(MIN_PRODUCT, FEEDBACK_MAX_TARGET)
+    }
+
     /** 有效性门限：预闪至少把场景测光推亮 2× 才算拿到了有效差分。 */
     const val MIN_RATIO = 2f
 

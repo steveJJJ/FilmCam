@@ -26,12 +26,52 @@ class FlashFeedbackLoopTest {
     }
 
     @Test
+    fun `跨进程恢复状态 越界值要被钳住`() {
+        FlashFeedbackLoop.reset()
+        FlashFeedbackLoop.restore(0.35f, 5)
+        assertEquals(0.35f, FlashFeedbackLoop.correctionEv(), 0.0001f)
+        assertEquals(5, FlashFeedbackLoop.updates())
+        assertEquals(Math.pow(2.0, 0.35).toFloat(), FlashFeedbackLoop.productScale(), 0.001f)
+        FlashFeedbackLoop.restore(99f, -3)
+        assertEquals(FlashFeedbackLoop.MAX_CORR_EV, FlashFeedbackLoop.correctionEv(), 0.0001f)
+        assertEquals(0, FlashFeedbackLoop.updates())
+        FlashFeedbackLoop.restore(Float.NaN, 2)
+        assertEquals(0f, FlashFeedbackLoop.correctionEv(), 0.0001f)
+    }
+
+    @Test
+    fun `闭环状态读写接线 两条冲洗收尾路径都要落盘`() {
+        val dev = read("java/com/filmcam/app/develop/DevelopmentService.kt")
+        val main = read("java/com/filmcam/app/MainActivity.kt")
+        assertTrue("MainActivity 启动要恢复闭环",
+            main.contains("FlashFeedbackLoop.restore(") && main.contains("flash_fb_corr_ev"))
+        assertTrue("冲洗端两条路径都要写盘",
+            Regex("putFloat\\(\"flash_fb_corr_ev\"").findAll(dev).count() == 2)
+        assertTrue("写盘要包在取样 runCatching 内且用 apply", dev.contains(".apply()"))
+    }
+
+    @Test
     fun `背景死黑帧 p50 贴黑电平要上探 0点25EV`() {
         FlashFeedbackLoop.reset()
         val v = FlashFeedbackLoop.onStats(FlashFeedbackLoop.FrameStats(mean = 30f, p50 = 15, plateauPct = 0.5f))
         assertEquals("dark", v)
         assertEquals(0.25f, FlashFeedbackLoop.correctionEv(), 0.0001f)
         assertEquals(1, FlashFeedbackLoop.updates())
+    }
+
+    @Test
+    fun `主体亮背景黑不再误判 dark 回路保持不动`() {
+        // 01-01 20:12 真机：mean=92.7 p50=10 plateau=42.9%，典型直闪签名。
+        // 旧规则只看 p50≤25 就 +0.25EV，把已经够亮的脸继续推洗白并顶死闭环。
+        FlashFeedbackLoop.reset()
+        val v = FlashFeedbackLoop.onStats(FlashFeedbackLoop.FrameStats(mean = 92.7f, p50 = 10, plateauPct = 42.9f))
+        assertEquals("hold", v)
+        assertEquals(0f, FlashFeedbackLoop.correctionEv(), 0.0001f)
+        assertEquals(0, FlashFeedbackLoop.updates())
+        // 真暗场（亮像素少且整体暗）仍必须上探
+        val d = FlashFeedbackLoop.onStats(FlashFeedbackLoop.FrameStats(mean = 29.3f, p50 = 17, plateauPct = 1.1f))
+        assertEquals("dark", d)
+        assertEquals(0.25f, FlashFeedbackLoop.correctionEv(), 0.0001f)
     }
 
     @Test
@@ -120,7 +160,7 @@ class FlashFeedbackLoopTest {
         sourceRoot()?.let { File(it, rel).takeIf { f -> f.isFile }?.readText() } ?: ""
 
     @Test
-    fun `开关与乘子接线 修正只乘在总曝光量安全帽上`() {
+    fun `开关与乘子接线 安全帽与直闪目标两处都要接`() {
         val s = read("java/com/filmcam/app/camera/Camera2Controller.kt")
         assertTrue("单一实验开关", s.contains("const val FLASH_FEEDBACK_LOOP_EXPERIMENT = true"))
         val fn = s.substringAfter("private fun applyFlashCaptureTuning", "")
@@ -132,6 +172,13 @@ class FlashFeedbackLoopTest {
             fn.contains("if (fbActive) FlashFeedbackLoop.productScale() else 1f"))
         assertTrue("拍摄日志要带回路状态便于定量复标",
             fn.contains("fbCorr=") && fn.contains("fbScale=") && fn.contains("fbVerdict="))
+        // 01-01 19:55 真机：只乘 3600 帽时实际目标 900~1800 碰不到帽，闭环空转
+        val retune = s.substringAfter("private fun applyFlashTtlRetune", "")
+            .substringBefore("private fun applyFlashCaptureTuning", "")
+        assertTrue("TTL 重调也要读同一个闭环乘子",
+            retune.contains("FlashFeedbackLoop.productScale()") && retune.contains("fbScale"))
+        assertTrue("重调目标要过统一收口（含硬顶与命中下限）",
+            retune.contains("FlashTtl.finalizeTargetProduct"))
     }
 
     @Test

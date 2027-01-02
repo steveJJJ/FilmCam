@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.util.Log
 import app.spektralab.engine.FilmStockMapper
 import app.spektralab.engine.SilverGrainInjector
+import app.spektralab.engine.ToneCurve
 import app.spektralab.engine.SpektraProcessor
 import org.json.JSONArray
 import java.io.File
@@ -44,6 +45,10 @@ class FilmAbProbeActivity : Activity() {
         val postGrain: Float,
         val production: Boolean = false,
         val dngGainEv: Double = 0.0,
+        val removeKeys: List<String> = emptyList(),
+        val postTone: Boolean = false,
+        val filmStock: String = "kodak_gold_200",
+        val printStock: String = "kodak_endura_premier",
     )
 
     private fun run() {
@@ -56,17 +61,18 @@ class FilmAbProbeActivity : Activity() {
             outDir.deleteRecursively()
             outDir.mkdirs()
 
-            val stock = "kodak_gold_200"
-            val print = "kodak_endura_premier"
-            val settings = FilmStockMapper.readDevSettings(applicationContext, stock)
-            val baseJson = FilmStockMapper.buildParamsJson(
-                stock, print, settings,
-                includeStyleMark = false,
-                extraEntries = emptyList(),
-                filmFormatMm = 36f,
-            )
-            val prodSigma = FilmStockMapper.readSilverGrainSigma(applicationContext, stock)
-            log.append("BASE_SETTINGS halation=${settings.halationAmount} prodSigma=$prodSigma\n")
+            fun baseFor(stock: String, print: String): String {
+                val settings = FilmStockMapper.readDevSettings(applicationContext, stock)
+                return FilmStockMapper.buildParamsJson(
+                    stock, print, settings,
+                    includeStyleMark = false,
+                    extraEntries = emptyList(),
+                    filmFormatMm = 36f,
+                )
+            }
+            val baseJson = baseFor("kodak_gold_200", "kodak_endura_premier")
+            val prodSigma = FilmStockMapper.readSilverGrainSigma(applicationContext, "kodak_gold_200")
+            log.append("BASE_SETTINGS halation=${FilmStockMapper.defaultHalationAmount("kodak_gold_200")} prodSigma=$prodSigma\n")
             log.append("BASE $baseJson\n")
 
             val spec = File(dir, "ab_cases.json")
@@ -84,6 +90,11 @@ class FilmAbProbeActivity : Activity() {
                             entries.add(k to ex.get(k).toString())
                         }
                     }
+                    val rm = ArrayList<String>()
+                    val rmArr = o.optJSONArray("remove_keys")
+                    if (rmArr != null) {
+                        for (j in 0 until rmArr.length()) rm.add(rmArr.getString(j))
+                    }
                     cases.add(Case(
                         o.getString("name"),
                         entries,
@@ -91,6 +102,10 @@ class FilmAbProbeActivity : Activity() {
                         o.optDouble("post_grain", 0.0).toFloat().coerceIn(0f, 12f),
                         o.optBoolean("use_production", false),
                         o.optDouble("dng_gain_ev", 0.0).coerceIn(-3.0, 3.0),
+                        rm,
+                        o.optBoolean("post_tone", false),
+                        o.optString("film_stock", "kodak_gold_200"),
+                        o.optString("print_stock", "kodak_endura_premier"),
                     ))
                 }
             } else {
@@ -122,7 +137,13 @@ class FilmAbProbeActivity : Activity() {
 
             for (c in cases) {
                 val entries = c.entries.filter { it.first !in rejected }
-                val json = entries.fold(baseJson) { acc, (k, v) ->
+                val caseBase = baseFor(c.filmStock, c.printStock)
+                val stripped = if (c.removeKeys.isEmpty()) caseBase else {
+                    val obj = org.json.JSONObject(caseBase)
+                    c.removeKeys.forEach { obj.remove(it) }
+                    obj.toString()
+                }
+                val json = entries.fold(stripped) { acc, (k, v) ->
                     SpektraProcessor.mergeParams(acc, mapOf(k to v))
                 }
                 val out = File(outDir, "${c.name}.jpg")
@@ -141,14 +162,18 @@ class FilmAbProbeActivity : Activity() {
                     val dims = SpektraProcessor.renderRawProbeFrame(
                         applicationContext, dngPath, json, out.absolutePath, c.longEdge, 0f
                     )
-                    if (dims != null && c.postGrain > 0f) {
-                        if (c.production) applyProductionGrain(out, c.postGrain)
-                        else applySilverGrain(out, c.postGrain)
+                    if (dims != null) {
+                        if (c.postTone) applyTone(out, c.filmStock)
+                        if (c.postGrain > 0f) {
+                            if (c.production) applyProductionGrain(out, c.postGrain)
+                            else applySilverGrain(out, c.postGrain)
+                        }
                     }
                     log.append("CASE ${c.name} ok=${dims != null} dims=${dims?.first}x${dims?.second} " +
                         "kb=${if (out.exists()) out.length() / 1024 else 0} " +
-                        "post_grain=${c.postGrain} production=${c.production} dng_gain_ev=${c.dngGainEv} " +
-                        "entries=$entries json=$json\n")
+                        "stock=${c.filmStock} print=${c.printStock} " +
+                        "post_tone=${c.postTone} post_grain=${c.postGrain} production=${c.production} " +
+                        "dng_gain_ev=${c.dngGainEv} entries=$entries json=$json\n")
                 } catch (e: Throwable) {
                     Log.w("FilmAbProbe", "case ${c.name} failed", e)
                     log.append("CASE ${c.name} ok=false error=${e.message} entries=$entries\n")
@@ -163,6 +188,21 @@ class FilmAbProbeActivity : Activity() {
         } finally {
             File(checkNotNull(getExternalFilesDir(null)), "ab_done.txt").writeText(log.toString())
         }
+    }
+
+    /** 生产口径复验：直接走 [ToneCurve.apply]，与冲洗链路同一实现。 */
+    private fun applyTone(jpeg: File, filmStock: String) {
+        val strength = ToneCurve.highlightStrengthFor(filmStock)
+        if (strength <= 0f) return
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inMutable = true
+        }
+        val bmp = BitmapFactory.decodeFile(jpeg.absolutePath, opts) ?: return
+        val changed = ToneCurve.apply(bmp, strength, skipFrameBand = false)
+        Log.i("FilmAbProbe", "production tone stock=$filmStock strength=$strength changed=$changed")
+        FileOutputStream(jpeg).use { bmp.compress(Bitmap.CompressFormat.JPEG, 98, it) }
+        bmp.recycle()
     }
 
     /** 生产口径复验：直接走 [SilverGrainInjector.apply]，与冲洗链路同一实现。 */

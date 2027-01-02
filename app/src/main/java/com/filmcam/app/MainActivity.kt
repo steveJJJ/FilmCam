@@ -224,6 +224,15 @@ class MainActivity : AppCompatActivity() {
         chromeLandscape = resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         runCatching { recordDeviceBasics() }
+        // 内置直闪成片反馈闭环跨进程恢复：装机/重启不再从 corr=0 出发，
+        // 避免每轮重拍的开头 2~3 张都停在 1800 偏暗档（20:3x 真机）。
+        runCatching {
+            val sp = getSharedPreferences("filmcam", MODE_PRIVATE)
+            com.filmcam.app.camera.FlashFeedbackLoop.restore(
+                sp.getFloat("flash_fb_corr_ev", 0f),
+                sp.getInt("flash_fb_updates", 0)
+            )
+        }
 
         // 边到边：顶栏/底栏推出状态栏与导航栏（相机预览保持全屏）。
         // 竖屏铭牌与底栏同为 bottom gravity，必须一起补同样的底部 inset，
@@ -2605,8 +2614,17 @@ class MainActivity : AppCompatActivity() {
         else exposureComp * FilmExposure.EV_STEP_EV
         // shownSec 也要进 key：Pro 手动档与 AE 档可能落在同一组刻度标签上，
         // 只看 lit 会误判成「没变化」而不重画（11-19 真机：转盘拧了刻度不亮）。
+        // 🔴 isoText 必须进 key（01-02 真机）：Pro 下只拧 ISO 时，上面这些字段
+        // （对焦/EV/快门刻度/WB/shownSec）一个都不变，去重会把本次刷新整个吞掉，
+        // setIndicators 不调用 → 取景窗那行绿色 ISO 纹丝不动；而机顶 LCD 走
+        // updateLcd 的 setState 是另一条链路，照样更新，于是「设置有效但读数不动」。
+        // 顺带修掉进/出 Pro 时 shownSec 恰好等于 AE 快门导致 ISO 读数残留的边界。
+        val isoText = if (proMode) {
+            val v = isoLabels[isoIdx]
+            if (v == "A") "ISO AUTO" else "ISO $v"
+        } else null
         val key = "${focus.ordinal}|$currentEv|${lit.joinToString(",")}|$blink|$slowWarn|" +
-            "${flash.mode}|$wbVisible|$wbIndex|$shownSec"
+            "${flash.mode}|$wbVisible|$wbIndex|$shownSec|$isoText"
         if (key == lastIndicatorKey) return
         lastIndicatorKey = key
         binding.viewfinderFrame.setIndicators(
@@ -2624,10 +2642,7 @@ class MainActivity : AppCompatActivity() {
                 wbIndex = wbIndex,
                 wbCount = wbPresets.size,
                 // 11-22 外闪手动档：Pro（含外闪）取景窗内直接显示当前手动 ISO
-                isoText = if (proMode) {
-                    val v = isoLabels[isoIdx]
-                    if (v == "A") "ISO AUTO" else "ISO $v"
-                } else null
+                isoText = isoText
             )
         )
     }
